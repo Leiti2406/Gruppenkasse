@@ -118,13 +118,11 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
     <div className="heads">
       <div className="grps" ref={strip}>
         {groups.map((x) => (
-          <button key={x.id} className="grp" aria-pressed={x.id === id} onClick={() => setId(x.id)}>
-            <span>{x.title}</span><small>{x.mode === 'ende' ? 'Am Ende abrechnen' : 'Mit Kasse'}</small>
-          </button>
+          <button key={x.id} className="grp" aria-pressed={x.id === id} onClick={() => setId(x.id)}>{x.title}</button>
         ))}
-        <button className="grp" onClick={() => setSheet('new')}><span>Neue Gruppe</span><small>anlegen</small></button>
+        <button className="grp" onClick={() => setSheet('new')}>+ Neue Gruppe</button>
       </div>
-      <button className="me" onClick={() => setSheet('account')}><span>{first}</span><small>Konto</small></button>
+      <button className="me" onClick={() => setSheet('account')}>Konto</button>
     </div>
   )
   return (

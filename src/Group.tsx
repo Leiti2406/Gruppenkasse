@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { call, removeGroupPhotos } from './api'
 import { eur, hasOpen, parseEuro, plain, plan, sum, type Expense, type Group, type Member } from './lib'
 import { ExpenseForm, ExpenseSheet, type Act } from './Sheets'
-import { Amt, Field, Form, Mat, PayTo, Sheet } from './ui'
+import { Amt, Field, Form, Icon, PayTo, Sheet, Stand } from './ui'
 
 type Open =
   | { k: 'new' } | { k: 'edit' | 'show'; id: string } | { k: 'rename' | 'deposit' | 'hub' | 'add' | 'more' }
@@ -153,10 +153,10 @@ export function GroupView({ g, head, act, say, reload, reloadGroups, invite }: P
   const total = sum(live.map((e) => e.amount))
   const paidIn = sum(g.payments.filter((p) => p.confirmed && p.kind === 'in').map((p) => p.amount))
   const hero = <>
-    <div className="cap"><p>{g.members.length} {g.members.length === 1 ? 'Person' : 'Leute'}</p><button className="ren" onClick={() => setOpen({ k: 'rename' })}>Umbenennen</button></div>
+    <div className="cap"><p>{g.members.length} {g.members.length === 1 ? 'Person' : 'Leute'}, {ende ? 'am Ende abrechnen' : 'mit Kasse'}</p><button className="ren" onClick={() => setOpen({ k: 'rename' })}>Umbenennen</button></div>
     {ende
-      ? <Mat id={g.id} label={me.balance > 0 ? 'Du bekommst noch' : me.balance < 0 ? 'Du zahlst noch' : 'Alles beglichen'} cents={Math.abs(me.balance)} owes={me.balance < 0} count={live.length}>Ausgaben: {eur(total)}</Mat>
-      : <Mat id={g.id} label={isHub ? 'In der Kasse' : 'Dein Guthaben'} cents={isHub ? g.cash : me.balance} owes={(isHub ? g.cash : me.balance) < 0} count={live.length} fill={paidIn ? Math.max(0, g.cash / paidIn) : 0}>{isHub ? `davon deins: ${eur(me.balance)}` : `In der Kasse: ${eur(g.cash)}`}</Mat>}
+      ? <Stand label={me.balance > 0 ? 'Du bekommst noch' : me.balance < 0 ? 'Du zahlst noch' : 'Alles beglichen'} cents={Math.abs(me.balance)} owes={me.balance < 0}>Ausgaben: {eur(total)}</Stand>
+      : <Stand label={isHub ? 'In der Kasse' : 'Dein Guthaben'} cents={isHub ? g.cash : me.balance} owes={(isHub ? g.cash : me.balance) < 0} fill={paidIn ? Math.max(0, g.cash / paidIn) : 0}>{isHub ? `davon deins: ${eur(me.balance)}` : `In der Kasse: ${eur(g.cash)}`}</Stand>}
   </>
   const tabs: [string, string][] = ende
     ? [['start', 'Übersicht'], ['leute', 'Leute'], ['ende', 'Abrechnen']]
@@ -173,9 +173,9 @@ export function GroupView({ g, head, act, say, reload, reloadGroups, invite }: P
   }
 
   return <>
-    <main id="main" key={tab}><header className={'top' + (tab === 'start' ? ' with-mat' : '')}>{head}{tab === 'start' && hero}</header><div className="pad">{views[tab]()}</div></main>
+    <main id="main" key={tab}><header className="top">{head}{tab === 'start' && hero}</header><div className="pad">{views[tab]()}</div></main>
     <nav aria-label="Bereiche" style={{ gridTemplateColumns: `repeat(${tabs.length},1fr)` }}>
-      {tabs.map(([k, v]) => <button key={k} aria-current={k === tab ? 'page' : undefined} onClick={() => setTab(k)}>{v}</button>)}</nav>
+      {tabs.map(([k, v]) => <button key={k} aria-current={k === tab ? 'page' : undefined} onClick={() => setTab(k)}><Icon name={k} />{v}</button>)}</nav>
 
     {open?.k === 'new' && <ExpenseForm g={g} onClose={close} done={finished} />}
     {open?.k === 'edit' && shown && <ExpenseForm g={g} old={shown} onClose={close} done={finished} />}

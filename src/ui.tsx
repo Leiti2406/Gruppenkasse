@@ -11,7 +11,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   return (
     <dialog ref={ref} aria-label={title} onClose={onClose} onClick={(e) => e.target === ref.current && e.detail > 0 && ref.current.close()}>
       <div className="sheet">
-        <div className="bar"><h2>{title}</h2><button type="button" className="x" aria-label="Schließen" onClick={() => ref.current?.close()}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3 3 17" /></svg></button></div>
+        <div className="bar"><h2>{title}</h2><button type="button" className="x" aria-label="Schließen" onClick={() => ref.current?.close()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
         {children}
       </div>
     </dialog>
@@ -129,50 +129,31 @@ export function PayTo({ group, member, cents, reference }: { group: string; memb
   )
 }
 
-/** Striche in Fünfergruppen, wie sie Kellner auf den Bierdeckel machen */
-function Tally({ count, from, pause }: { count: number; from: number; pause: number }) {
-  if (count > 50) return null
-  return (
-    <div className={'tally' + (count > 20 ? ' many' : '')} aria-hidden="true">
-      {Array.from({ length: Math.ceil(count / 5) }, (_, k) => (
-        <svg key={k} viewBox="0 0 34 28">
-          {['M5 3 4 25', 'M13 2 12.5 26', 'M21 3 20.5 25', 'M29 2 28.5 26', 'M0 21 34 6'].slice(0, count - k * 5).map((d, j) => {
-            const i = k * 5 + j
-            return <path key={j} d={d} pathLength={1} className={i >= from ? 'fresh' : undefined} style={{ animationDelay: `${pause + Math.max(0, i - from) * 45}ms` }} />
-          })}
-        </svg>
-      ))}
-    </div>
-  )
-}
-
-const drawn = new Map<string, number>()
-/** Der eigene Stand als Bierdeckel, ein Strich pro Eintrag. Mit fill zeigt der Rand, wie voll die Kasse ist. */
-export function Mat({ id, label, cents, owes, count, fill, children }: { id: string; label: string; cents: number; owes: boolean; count: number; fill?: number; children: ReactNode }) {
-  // Nur beim ersten Öffnen landet der Deckel auf dem Tisch, danach kommen bloß neue Striche dazu
-  const before = useRef(drawn.get(id)).current
-  useEffect(() => { drawn.set(id, count) }, [id, count])
+/** Der eigene Stand. Mit fill zeigt ein Balken, wie voll die Kasse ist. */
+export function Stand({ label, cents, owes, fill, children }: { label: string; cents: number; owes: boolean; fill?: number; children: ReactNode }) {
   const text = eur(cents)
   return (
-    <div className={'mat' + (owes ? ' owes' : '') + (before === undefined ? ' lands' : '')}>
-      <svg className="rim" viewBox="0 0 256 256" aria-hidden="true" fill="none" stroke="#0f3a28">
-        {fill === undefined
-          ? <><circle cx="128" cy="128" r="118" strokeWidth="5" /><circle cx="128" cy="128" r="111" strokeWidth="1.5" /></>
-          : <><circle cx="128" cy="128" r="115" strokeWidth="11" opacity=".16" />
-              {fill > 0 && <circle cx="128" cy="128" r="115" strokeWidth="11" pathLength={1} strokeDasharray={`${Math.min(1, fill)} 1`} transform="rotate(-90 128 128)" />}</>}
-      </svg>
+    <div className={'stand' + (owes ? ' owes' : '')}>
       <p>{label}</p>
-      <strong style={{ fontSize: Math.min(72, 490 / text.length) }}>{text}</strong>
-      <Tally count={count} from={before ?? 0} pause={before === undefined ? 350 : 0} />
+      <strong style={{ fontSize: Math.min(56, 520 / text.length) }}>{text}</strong>
       <p>{children}</p>
+      {fill !== undefined && <div className="level" aria-hidden="true"><i style={{ width: `${Math.min(1, fill) * 100}%` }} /></div>}
     </div>
   )
 }
 
-/** Das Zeichen der App: ein Deckel mit fünf Strichen */
+/** Das Zeichen der App: eine Strichliste mit fünf Strichen */
 export const Mark = () => (
-  <svg className="mark" viewBox="0 0 256 256" aria-hidden="true" fill="none">
-    <circle cx="128" cy="128" r="126" fill="#fffef8" /><circle cx="128" cy="128" r="113" stroke="#0f3a28" strokeWidth="6" />
-    <path d="M83 82l-3 92M113 80l-1 96M143 82l-1 92M173 80l-2 96M62 156 194 100" stroke="#0f3a28" strokeWidth="11" strokeLinecap="round" />
+  <svg className="mark" viewBox="0 0 60 60" aria-hidden="true" fill="none" stroke="#fff" strokeWidth="3.6" strokeLinecap="round">
+    <rect width="60" height="60" rx="14" fill="#0b7a4b" stroke="none" />
+    <path d="M18 17v26M26 17v26M34 17v26M42 17v26M12 37 48 23" />
   </svg>
 )
+
+const ICONS: Record<string, string> = {
+  start: 'M4 11 12 4l8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM10 20v-6h4v6',
+  rechnungen: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9.5 8h5M9.5 12h5',
+  leute: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.5 2.7-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.200M18 14.5c2.200.8 3.5 2.800 3.5 5.5',
+  ende: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.3l2.800 2.7L16 9.5',
+}
+export const Icon = ({ name }: { name: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>
