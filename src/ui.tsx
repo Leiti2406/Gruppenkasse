@@ -11,7 +11,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   return (
     <dialog ref={ref} aria-label={title} onClose={onClose} onClick={(e) => e.target === ref.current && e.detail > 0 && ref.current.close()}>
       <div className="sheet">
-        <div className="bar"><h2>{title}</h2><button type="button" className="x" aria-label="Schließen" onClick={() => ref.current?.close()}>✕</button></div>
+        <div className="bar"><h2>{title}</h2><button type="button" className="x" aria-label="Schließen" onClick={() => ref.current?.close()}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3 3 17" /></svg></button></div>
         {children}
       </div>
     </dialog>
@@ -129,33 +129,50 @@ export function PayTo({ group, member, cents, reference }: { group: string; memb
   )
 }
 
-export const PotPic = ({ fill }: { fill: number }) => {
-  const f = Math.max(0, Math.min(1, fill)), y = 118 - f * 68
+/** Striche in Fünfergruppen, wie sie Kellner auf den Bierdeckel machen */
+function Tally({ count, from, pause }: { count: number; from: number; pause: number }) {
+  if (count > 50) return null
   return (
-    <svg viewBox="0 0 160 140" role="img" aria-label={`Topf, zu ${Math.round(f * 100)} Prozent gefüllt`}>
-      <defs><clipPath id="c"><path d="M28 44h104v62a18 18 0 0 1-18 18H46a18 18 0 0 1-18-18z" /></clipPath></defs>
-      <path d="M28 62H14a8 8 0 0 0 0 20h14M132 62h14a8 8 0 0 1 0 20h-14" fill="none" stroke="#fff" strokeWidth="8" />
-      <g clipPath="url(#c)"><path fill="#f4f2ff" d="M20 40h120v90H20z" /><path fill="#ff6a4d" d={`M20 ${y}q30-9 60 0t60 0v90H20z`} /><path fill="#15172b" opacity=".13" d="M112 40h30v90h-30z" /></g>
-      <rect x="22" y="37" width="116" height="10" rx="5" fill="#fff" />
-      <g fill="#ffb09f" stroke="#ff6a4d" strokeWidth="3"><circle cx="66" cy="18" r="11" /><circle cx="94" cy="10" r="8" /></g>
-    </svg>
+    <div className={'tally' + (count > 20 ? ' many' : '')} aria-hidden="true">
+      {Array.from({ length: Math.ceil(count / 5) }, (_, k) => (
+        <svg key={k} viewBox="0 0 34 28">
+          {['M5 3 4 25', 'M13 2 12.5 26', 'M21 3 20.5 25', 'M29 2 28.5 26', 'M0 21 34 6'].slice(0, count - k * 5).map((d, j) => {
+            const i = k * 5 + j
+            return <path key={j} d={d} pathLength={1} className={i >= from ? 'fresh' : undefined} style={{ animationDelay: `${pause + Math.max(0, i - from) * 45}ms` }} />
+          })}
+        </svg>
+      ))}
+    </div>
   )
 }
-export const GrillPic = () => (
-  <svg viewBox="0 0 160 140" role="img" aria-label="Kugelgrill mit Würsteln">
-    <path d="M52 92 34 136M108 92l18 44M80 96v40" stroke="#c9cdf0" strokeWidth="6" strokeLinecap="round" />
-    <path d="M20 58h120a60 48 0 0 1-120 0z" fill="#15172b" /><path d="M98 58h42a60 48 0 0 1-60 48q20-20 18-48z" fill="#000" opacity=".4" />
-    <rect x="14" y="52" width="132" height="8" rx="4" fill="#fff" />
-    <g fill="none" strokeLinecap="round">
-      <path d="M34 42q18 8 38 0M84 42q18 8 38 0" stroke="#ff6a4d" strokeWidth="14" />
-      <path d="M36 39q17 7 33 1M86 39q17 7 33 1" stroke="#ffb09f" strokeWidth="3" />
-      <path d="M56 26q-7-8 0-15M104 26q-7-8 0-15" stroke="#fff" strokeWidth="4" opacity=".7" />
-    </g>
-  </svg>
-)
-export const BonPic = () => (
-  <svg viewBox="0 0 160 140" role="img" aria-label="Rechnung">
-    <path d="M44 8h72v116l-9-8-9 8-9-8-9 8-9-8-9 8-9-8-9 8z" fill="#fff" /><path d="M98 8h18v116l-9-8-9 8z" fill="#15172b" opacity=".12" />
-    <path d="M56 30h34M56 46h44M56 62h28" stroke="#15172b" strokeWidth="5" strokeLinecap="round" /><path d="M56 88h48" stroke="#ff6a4d" strokeWidth="10" strokeLinecap="round" />
+
+const drawn = new Map<string, number>()
+/** Der eigene Stand als Bierdeckel, ein Strich pro Eintrag. Mit fill zeigt der Rand, wie voll die Kasse ist. */
+export function Mat({ id, label, cents, owes, count, fill, children }: { id: string; label: string; cents: number; owes: boolean; count: number; fill?: number; children: ReactNode }) {
+  // Nur beim ersten Öffnen landet der Deckel auf dem Tisch, danach kommen bloß neue Striche dazu
+  const before = useRef(drawn.get(id)).current
+  useEffect(() => { drawn.set(id, count) }, [id, count])
+  const text = eur(cents)
+  return (
+    <div className={'mat' + (owes ? ' owes' : '') + (before === undefined ? ' lands' : '')}>
+      <svg className="rim" viewBox="0 0 256 256" aria-hidden="true" fill="none" stroke="#0f3a28">
+        {fill === undefined
+          ? <><circle cx="128" cy="128" r="118" strokeWidth="5" /><circle cx="128" cy="128" r="111" strokeWidth="1.5" /></>
+          : <><circle cx="128" cy="128" r="115" strokeWidth="11" opacity=".16" />
+              {fill > 0 && <circle cx="128" cy="128" r="115" strokeWidth="11" pathLength={1} strokeDasharray={`${Math.min(1, fill)} 1`} transform="rotate(-90 128 128)" />}</>}
+      </svg>
+      <p>{label}</p>
+      <strong style={{ fontSize: Math.min(72, 490 / text.length) }}>{text}</strong>
+      <Tally count={count} from={before ?? 0} pause={before === undefined ? 350 : 0} />
+      <p>{children}</p>
+    </div>
+  )
+}
+
+/** Das Zeichen der App: ein Deckel mit fünf Strichen */
+export const Mark = () => (
+  <svg className="mark" viewBox="0 0 256 256" aria-hidden="true" fill="none">
+    <circle cx="128" cy="128" r="126" fill="#fffef8" /><circle cx="128" cy="128" r="113" stroke="#0f3a28" strokeWidth="6" />
+    <path d="M83 82l-3 92M113 80l-1 96M143 82l-1 92M173 80l-2 96M62 156 194 100" stroke="#0f3a28" strokeWidth="11" strokeLinecap="round" />
   </svg>
 )

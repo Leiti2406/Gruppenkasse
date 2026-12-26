@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { call, check, removeGroupPhotos, supabase } from './api'
 import { hasOpen, showIban, validIban, type Group, type GroupRef, type Profile } from './lib'
-import { Field, Form, Sheet } from './ui'
+import { Field, Form, Mark, Sheet } from './ui'
 
 /** Zahlungsdaten aus der Registrierung. Sie werden gespeichert, sobald die Anmeldung steht. */
 export const pending: { profile: Profile | null } = { profile: null }
@@ -51,7 +51,7 @@ export function SignIn({ invited }: { invited: boolean }) {
 
   return (
     <main className="page">
-      <header className="top"><h1>Gruppenkasse</h1><p>{invited ? 'Du wurdest in eine Gruppe eingeladen. Erstelle ein Konto oder melde dich an, um beizutreten.' : 'Gemeinsam zahlen, einmal abrechnen.'}</p></header>
+      <header className="top"><Mark /><h1>Gruppenkasse</h1><p>{invited ? 'Du wurdest in eine Gruppe eingeladen. Erstelle ein Konto oder melde dich an, um beizutreten.' : 'Gemeinsam zahlen, einmal abrechnen.'}</p></header>
       <div className="pad">
         {view === 'in' && <><h2>Anmelden</h2>
           <Form key="in" submit={signIn} label="Anmelden" more={<>{to('up', 'Neues Konto erstellen')}{to('forgot', 'Passwort vergessen')}</>}>
@@ -75,7 +75,7 @@ export function CompleteProfile({ done }: { done: () => Promise<unknown> }) {
   const [p, setP] = useState(pending.profile ?? emptyProfile)
   return (
     <main className="page">
-      <header className="top"><h1>Fast fertig</h1><p>Damit andere dir Geld überweisen können, fehlen noch deine Zahlungsdaten.</p></header>
+      <header className="top"><Mark /><h1>Fast fertig</h1><p>Damit andere dir Geld überweisen können, fehlen noch deine Zahlungsdaten.</p></header>
       <div className="pad"><Form submit={async () => { checkProfile(p); await saveProfile(p); pending.profile = null; await done() }} label="Speichern"
         more={<button type="button" className="sec" onClick={() => supabase.auth.signOut()}>Abmelden</button>}><ProfileFields v={p} set={setP} /></Form></div>
     </main>
@@ -85,7 +85,7 @@ export function CompleteProfile({ done }: { done: () => Promise<unknown> }) {
 export function NewPassword({ done }: { done: () => void }) {
   const [pw, setPw] = useState('')
   return (
-    <main className="page"><header className="top"><h1>Neues Passwort</h1></header>
+    <main className="page"><header className="top"><Mark /><h1>Neues Passwort</h1></header>
       <div className="pad"><Form label="Speichern" submit={async () => { check(await supabase.auth.updateUser({ password: pw })); done() }}>
         <Field label="Neues Passwort" hint="Mindestens 8 Zeichen" type="password" autoComplete="new-password" value={pw} set={setPw} />
       </Form></div></main>

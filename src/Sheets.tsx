@@ -86,7 +86,7 @@ export function ExpenseForm({ g, old, onClose, done }: { g: Group; old?: Expense
         {photoErr && <p className="err" role="alert">{photoErr}</p>}
         <Field label="Was ist es?" value={title} set={setTitle} maxLength={40} autoComplete="off" placeholder={g.mode === 'ende' ? 'z. B. Salat und Brot' : 'z. B. Abendessen'} />
         <Field label="Beschreibung (freiwillig)" value={descr} set={setDescr} maxLength={120} autoComplete="off" placeholder="z. B. Pizza für alle, inkl. Trinkgeld" />
-        <Field label="Betrag in Euro" value={amount} set={setAmount} inputMode="decimal" autoComplete="off" placeholder="0,00" />
+        <Field label="Betrag in Euro" className="sum" value={amount} set={setAmount} inputMode="decimal" autoComplete="off" placeholder="0,00" />
         <label className="f">Wer hat bezahlt?
           <select value={by} onChange={(e) => setBy(e.target.value)}>
             {g.mode === 'kasse' && hub && <option value="">Aus der Kasse ({hub.name})</option>}

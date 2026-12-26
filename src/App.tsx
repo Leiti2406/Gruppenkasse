@@ -5,7 +5,7 @@ import { call, supabase } from './api'
 import { GroupView } from './Group'
 import type { Group, GroupRef, Profile } from './lib'
 import { InviteSheet, NewGroupSheet } from './Sheets'
-import { Field, Form } from './ui'
+import { Field, Form, Mark } from './ui'
 
 const inviteInUrl = () => location.hash.match(/^#\/einladung\/([0-9a-f]{20,})$/)?.[1] ?? null
 const groupInUrl = () => location.hash.match(/^#\/gruppe\/([0-9a-f-]{36})$/)?.[1] ?? null
@@ -24,7 +24,7 @@ export function App() {
     addEventListener('hashchange', hash)
     return () => { data.subscription.unsubscribe(); removeEventListener('hashchange', hash) }
   }, [])
-  if (session === undefined) return <main className="page"><header className="top"><h1>Gruppenkasse</h1></header></main>
+  if (session === undefined) return <main className="page"><header className="top"><Mark /><h1>Gruppenkasse</h1></header></main>
   if (reset) return <NewPassword done={() => setReset(false)} />
   if (!session) return <SignIn invited={!!invite} />
   return <Home key={session.user.id} email={session.user.email ?? ''} invite={invite} inviteDone={(g) => { goTo(g); setInvite(null) }} />
@@ -42,6 +42,13 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
   const busy = useRef(false)
   const current = useRef<string | null>(null)
   current.current = id
+
+  // Die gewählte Gruppe soll in der Leiste sichtbar sein, auch wenn sie weiter rechts steht
+  const strip = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = strip.current?.querySelector<HTMLElement>('[aria-pressed=true]')
+    if (el) strip.current!.scrollLeft = el.offsetLeft - 16
+  }, [id, g?.id])
 
   const say = useCallback((t: string) => {
     clearTimeout(timer.current)
@@ -99,8 +106,8 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
     await loadGroup().catch(() => {})
   }, [loadGroup, say])
 
-  if (fail) return <main className="page"><header className="top"><h1>Gruppenkasse</h1></header><div className="pad"><p>{fail}</p><button className="pri" onClick={start}>Noch einmal versuchen</button></div></main>
-  if (profile === undefined || !groups) return <main className="page"><header className="top"><h1>Gruppenkasse</h1><p>Wird geladen …</p></header></main>
+  if (fail) return <main className="page"><header className="top"><Mark /><h1>Gruppenkasse</h1></header><div className="pad"><p>{fail}</p><button className="pri" onClick={start}>Noch einmal versuchen</button></div></main>
+  if (profile === undefined || !groups) return <main className="page"><header className="top"><Mark /><h1>Gruppenkasse</h1><p>Wird geladen …</p></header></main>
   if (!profile) return <CompleteProfile done={loadProfile} />
 
   const first = profile.name.split(' ')[0]
@@ -108,8 +115,8 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
     return <Join token={invite} myName={first} done={async (gid) => { if (gid) setId(gid); await loadGroups(); inviteDone(gid) }} />
 
   const head = (
-    <>
-      <div className="grps">
+    <div className="heads">
+      <div className="grps" ref={strip}>
         {groups.map((x) => (
           <button key={x.id} className="grp" aria-pressed={x.id === id} onClick={() => setId(x.id)}>
             <span>{x.title}</span><small>{x.mode === 'ende' ? 'Am Ende abrechnen' : 'Mit Kasse'}</small>
@@ -117,8 +124,8 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
         ))}
         <button className="grp" onClick={() => setSheet('new')}><span>Neue Gruppe</span><small>anlegen</small></button>
       </div>
-      <div className="bar"><span>{first}</span><button onClick={() => setSheet('account')}>Konto</button></div>
-    </>
+      <button className="me" onClick={() => setSheet('account')}><span>{first}</span><small>Konto</small></button>
+    </div>
   )
   return (
     <>
@@ -160,7 +167,7 @@ function Join({ token, myName, done }: { token: string; myName: string; done: (g
   const cancel = <button type="button" className="sec" onClick={() => done(null)}>Nicht beitreten</button>
   return (
     <main className="page">
-      <header className="top"><h1>{info?.title ?? 'Einladung'}</h1><p>{info ? 'Du bist eingeladen, dieser Gruppe beizutreten.' : ''}</p></header>
+      <header className="top"><Mark /><h1>{info?.title ?? 'Einladung'}</h1><p>{info ? 'Du bist eingeladen, dieser Gruppe beizutreten.' : ''}</p></header>
       <div className="pad">
         {err && <><p>{err}</p>{cancel}</>}
         {info && <Form submit={join} label="Beitreten" more={cancel}>

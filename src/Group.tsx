@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { call, removeGroupPhotos } from './api'
 import { eur, hasOpen, parseEuro, plain, plan, sum, type Expense, type Group, type Member } from './lib'
 import { ExpenseForm, ExpenseSheet, type Act } from './Sheets'
-import { Amt, BonPic, Field, Form, GrillPic, PayTo, PotPic, Sheet } from './ui'
+import { Amt, Field, Form, Mat, PayTo, Sheet } from './ui'
 
 type Open =
   | { k: 'new' } | { k: 'edit' | 'show'; id: string } | { k: 'rename' | 'deposit' | 'hub' | 'add' | 'more' }
@@ -152,10 +152,12 @@ export function GroupView({ g, head, act, say, reload, reloadGroups, invite }: P
 
   const total = sum(live.map((e) => e.amount))
   const paidIn = sum(g.payments.filter((p) => p.confirmed && p.kind === 'in').map((p) => p.amount))
-  const title = <><button className="ren" onClick={() => setOpen({ k: 'rename' })}>Gruppe umbenennen</button><p>{g.members.length} {g.members.length === 1 ? 'Person' : 'Leute'}</p></>
-  const hero = ende
-    ? <div className="hero"><div>{title}<p style={{ marginTop: 14 }}>{me.balance > 0 ? 'Du bekommst noch' : me.balance < 0 ? 'Du zahlst noch' : 'Alles beglichen'}</p><strong>{eur(Math.abs(me.balance))}</strong><p>Ausgaben: {eur(total)}</p></div>{/grill/i.test(g.title) ? <GrillPic /> : <BonPic />}</div>
-    : <div className="hero"><div>{title}<p style={{ marginTop: 14 }}>{isHub ? 'In der Kasse' : 'Dein Guthaben'}</p><strong>{eur(isHub ? g.cash : me.balance)}</strong><p>{isHub ? `davon deins: ${eur(me.balance)}` : `In der Kasse: ${eur(g.cash)}`}</p></div><PotPic fill={paidIn ? g.cash / paidIn : 0} /></div>
+  const hero = <>
+    <div className="cap"><p>{g.members.length} {g.members.length === 1 ? 'Person' : 'Leute'}</p><button className="ren" onClick={() => setOpen({ k: 'rename' })}>Umbenennen</button></div>
+    {ende
+      ? <Mat id={g.id} label={me.balance > 0 ? 'Du bekommst noch' : me.balance < 0 ? 'Du zahlst noch' : 'Alles beglichen'} cents={Math.abs(me.balance)} owes={me.balance < 0} count={live.length}>Ausgaben: {eur(total)}</Mat>
+      : <Mat id={g.id} label={isHub ? 'In der Kasse' : 'Dein Guthaben'} cents={isHub ? g.cash : me.balance} owes={(isHub ? g.cash : me.balance) < 0} count={live.length} fill={paidIn ? Math.max(0, g.cash / paidIn) : 0}>{isHub ? `davon deins: ${eur(me.balance)}` : `In der Kasse: ${eur(g.cash)}`}</Mat>}
+  </>
   const tabs: [string, string][] = ende
     ? [['start', 'Übersicht'], ['leute', 'Leute'], ['ende', 'Abrechnen']]
     : [['start', 'Übersicht'], ['rechnungen', 'Rechnungen'], ['leute', 'Leute'], ['ende', 'Abschluss']]
@@ -171,7 +173,7 @@ export function GroupView({ g, head, act, say, reload, reloadGroups, invite }: P
   }
 
   return <>
-    <main id="main" key={tab}><header className="top">{head}{tab === 'start' && hero}</header><div className="pad">{views[tab]()}</div></main>
+    <main id="main" key={tab}><header className={'top' + (tab === 'start' ? ' with-mat' : '')}>{head}{tab === 'start' && hero}</header><div className="pad">{views[tab]()}</div></main>
     <nav aria-label="Bereiche" style={{ gridTemplateColumns: `repeat(${tabs.length},1fr)` }}>
       {tabs.map(([k, v]) => <button key={k} aria-current={k === tab ? 'page' : undefined} onClick={() => setTab(k)}>{v}</button>)}</nav>
 
@@ -209,7 +211,7 @@ function Deposit({ start, hub, onClose, next }: { start: number; hub: boolean; o
     const c = parseEuro(a)
     if (!(c > 0)) throw new Error('Bitte einen Betrag wie 50,00 eingeben.')
     await next(c)
-  }}><Field label="Betrag in Euro" value={a} set={setA} inputMode="decimal" autoComplete="off" /></Form></Sheet>
+  }}><Field label="Betrag in Euro" className="sum" value={a} set={setA} inputMode="decimal" autoComplete="off" /></Form></Sheet>
 }
 
 function AskHub({ g, onClose, ask }: { g: Group; onClose: () => void; ask: (m: Member) => Promise<void> }) {
