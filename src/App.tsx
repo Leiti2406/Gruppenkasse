@@ -10,7 +10,13 @@ import { Field, Form, Mark } from './ui'
 
 const inviteInUrl = () => location.hash.match(/^#\/einladung\/([0-9a-f]{20,})$/)?.[1] ?? null
 const groupInUrl = () => location.hash.match(/^#\/gruppe\/([0-9a-f-]{36})$/)?.[1] ?? null
-const goTo = (id: string | null) => history.replaceState(null, '', id ? `#/gruppe/${id}` : location.pathname)
+/** Von der Startseite in eine Gruppe führt ein Schritt, den die Zurück-Taste wieder zurückgeht */
+const goTo = (id: string | null) => {
+  if (id === groupInUrl() && !inviteInUrl()) return
+  const to = id ? `#/gruppe/${id}` : location.pathname
+  if (id && !groupInUrl() && !inviteInUrl()) history.pushState(null, '', to)
+  else history.replaceState(null, '', to)
+}
 
 export function App() {
   const [session, setSession] = useState<Session | null | undefined>()
@@ -90,6 +96,12 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
     loadGroup().catch((e) => say(e.message))
   }, [id, groups, invite, loadGroup, say])
 
+  useEffect(() => {
+    const back = () => { if (!inviteInUrl()) { setJump(undefined); setId(groupInUrl()) } }
+    addEventListener('popstate', back)
+    return () => removeEventListener('popstate', back)
+  }, [])
+
   // Andere tragen gleichzeitig ein, darum regelmäßig nachsehen, solange die App offen ist
   useEffect(() => {
     const look = () => { if (document.visibilityState === 'visible' && !busy.current) loadGroup().catch(() => {}) }
@@ -139,12 +151,13 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
   return (
     <>
       {id && g
-        ? <GroupView key={g.id} g={g} jump={jump} head={head} act={act} say={say} reload={loadGroup} reloadGroups={loadGroups} invite={() => setSheet('invite')} />
+        ? <GroupView key={g.id} g={g} jump={jump} home={() => show(null)} head={head} act={act} say={say} reload={loadGroup} reloadGroups={loadGroups} invite={() => setSheet('invite')} />
+        : !id && groups.length > 0 && states.length === groups.length ? <Overview all={states} head={<header className="top">{head}</header>} open={show} />
         : <main id="main"><header className="top">{head}</header>
-            {!id && groups.length > 0 && states.length === groups.length ? <Overview all={states} open={show} /> : <div className="pad">{id || groups.length ? <p>Wird geladen …</p> : <>
+            <div className="pad">{id || groups.length ? <p>Wird geladen …</p> : <>
               <h2>Noch keine Gruppe</h2><p>Leg eine an und schick den anderen den Einladungslink. Wurdest du eingeladen, öffne einfach den Link, den du bekommen hast.</p>
               <button className="pri" onClick={() => setSheet('new')}>Gruppe anlegen</button></>}
-            </div>}</main>}
+            </div></main>}
       {toast && <div id="toast" role="status"><span>{toast}</span><button onClick={() => setToast('')}>OK</button></div>}
       {sheet === 'account' && <AccountSheet email={email} profile={profile} groups={groups} onClose={() => setSheet('')}
         saved={async () => { await loadProfile(); setSheet(''); say('Gespeichert') }} />}

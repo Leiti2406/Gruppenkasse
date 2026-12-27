@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { call, check, removeGroupPhotos, supabase } from './api'
-import { hasOpen, showIban, validIban, type Group, type GroupRef, type Profile } from './lib'
-import { Field, Form, Mark, Sheet } from './ui'
+import { cleanIban, hasOpen, showIban, validIban, type Group, type GroupRef, type Profile } from './lib'
+import { Field, Form, Mark, Password, Sheet } from './ui'
 
 /** Zahlungsdaten aus der Registrierung. Sie werden gespeichert, sobald die Anmeldung steht. */
 export const pending: { profile: Profile | null } = { profile: null }
@@ -14,7 +14,7 @@ function ProfileFields({ v, set }: { v: Profile; set: (p: Profile) => void }) {
   return (
     <>
       <Field label="Vor- und Nachname" hint="So, wie er auf deinem Konto steht" value={v.name} set={(name) => set({ ...v, name })} autoComplete="name" maxLength={70} />
-      <Field label="IBAN" hint="Sichtbar nur für die Person, die dir gerade etwas überweist" value={v.iban} set={(iban) => set({ ...v, iban })} autoComplete="off" autoCapitalize="characters" placeholder="AT…" maxLength={42} />
+      <Field label="IBAN" hint="Sichtbar nur für die Person, die dir gerade etwas überweist" value={v.iban} set={(iban) => set({ ...v, iban })} onBlur={() => set({ ...v, iban: showIban(cleanIban(v.iban)) })} autoComplete="off" autoCapitalize="characters" placeholder="AT…" maxLength={42} />
       <Field label="PayPal.Me-Name (freiwillig)" hint="Der Teil nach paypal.me/" value={v.paypal ?? ''} set={(paypal) => set({ ...v, paypal })} autoComplete="off" autoCapitalize="none" maxLength={20} />
     </>
   )
@@ -55,11 +55,11 @@ export function SignIn({ invited }: { invited: boolean }) {
       <div className="pad">
         {view === 'in' && <><h2>Anmelden</h2>
           <Form key="in" submit={signIn} label="Anmelden" more={<>{to('up', 'Neues Konto erstellen')}{to('forgot', 'Passwort vergessen')}</>}>
-            {mail}<Field label="Passwort" type="password" autoComplete="current-password" value={pw} set={setPw} />
+            {mail}<Password autoComplete="current-password" value={pw} set={setPw} />
           </Form></>}
         {view === 'up' && <><h2>Konto erstellen</h2>
           <Form key="up" submit={signUp} label="Konto erstellen" more={to('in', 'Ich habe schon ein Konto')}>
-            {mail}<Field label="Passwort" hint="Mindestens 8 Zeichen" type="password" autoComplete="new-password" value={pw} set={setPw} />
+            {mail}<Password hint="Mindestens 8 Zeichen" autoComplete="new-password" value={pw} set={setPw} />
             <ProfileFields v={p} set={setP} />
             <p className="note">Die App rechnet nur mit. Überweisungen gibst du immer selbst in deiner Bank frei.</p>
           </Form></>}
@@ -87,7 +87,7 @@ export function NewPassword({ done }: { done: () => void }) {
   return (
     <main className="page"><header className="top"><Mark /><h1>Neues Passwort</h1></header>
       <div className="pad"><Form label="Speichern" submit={async () => { check(await supabase.auth.updateUser({ password: pw })); done() }}>
-        <Field label="Neues Passwort" hint="Mindestens 8 Zeichen" type="password" autoComplete="new-password" value={pw} set={setPw} />
+        <Password label="Neues Passwort" hint="Mindestens 8 Zeichen" autoComplete="new-password" value={pw} set={setPw} />
       </Form></div></main>
   )
 }
@@ -108,17 +108,17 @@ export function AccountSheet({ email, profile, onClose, saved, groups }: { email
     await call('delete_account')
     await supabase.auth.signOut({ scope: 'local' })
   }
-  const password = <Field label="Passwort zur Bestätigung" type="password" autoComplete="current-password" value={pw} set={setPw} />
+  const changed = p.name.trim() !== profile.name || cleanIban(p.iban) !== profile.iban || (p.paypal ?? '').trim() !== (profile.paypal ?? '')
+  const password = <Password label="Passwort zur Bestätigung" autoComplete="current-password" value={pw} set={setPw} />
   return (
     <Sheet title={del ? 'Konto löschen' : 'Dein Konto'} onClose={onClose}>
       {del
         ? <Form key="d" label="Konto endgültig löschen" submit={remove} more={<button type="button" className="sec" onClick={() => setDel(false)}>Zurück</button>}>
             <p>E-Mail, IBAN und PayPal-Name werden gelöscht. In Gruppen mit anderen bleiben dein Name und deine Einträge stehen, damit deren Abrechnung stimmt. Gruppen, in denen nur du bist, werden ganz gelöscht. Das lässt sich nicht rückgängig machen.</p>{password}
           </Form>
-        : <Form key="p" label="Änderungen speichern" submit={async () => { checkProfile(p); await again(); await saveProfile(p); await saved() }}
-            more={<><button type="button" className="sec" onClick={() => supabase.auth.signOut({ scope: 'local' })}>Abmelden</button><button type="button" className="sec" onClick={() => setDel(true)}>Konto löschen</button></>}>
-            <p>{email}</p><ProfileFields v={p} set={setP} />{password}
-          </Form>}
+        : <><p>{email}</p><ProfileFields v={p} set={setP} />
+            {changed && <Form key="p" label="Änderungen speichern" submit={async () => { checkProfile(p); await again(); await saveProfile(p); await saved() }}>{password}</Form>}
+            <div className="act"><button type="button" className="sec" onClick={() => supabase.auth.signOut({ scope: 'local' })}>Abmelden</button><button type="button" className="sec danger" onClick={() => setDel(true)}>Konto löschen</button></div></>}
     </Sheet>
   )
 }

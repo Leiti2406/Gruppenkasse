@@ -7,9 +7,15 @@ export const Amt = ({ c }: { c: number }) => <span className={'amt' + (c < 0 ? '
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => ref.current?.showModal(), [])
+  // Nach der ersten Eingabe schließt ein Tippen daneben nicht mehr, sonst ist alles weg
+  const typed = useRef(false)
+  useEffect(() => {
+    ref.current?.showModal()
+    ref.current?.querySelector<HTMLElement>('[data-first]')?.focus()
+  }, [])
   return (
-    <dialog ref={ref} aria-label={title} onClose={onClose} onClick={(e) => e.target === ref.current && e.detail > 0 && ref.current.close()}>
+    <dialog ref={ref} aria-label={title} onClose={onClose} onInput={() => { typed.current = true }}
+      onClick={(e) => e.target === ref.current && e.detail > 0 && !typed.current && ref.current.close()}>
       <div className="sheet">
         <div className="bar"><h2>{title}</h2><button type="button" className="x" aria-label="Schließen" onClick={() => ref.current?.close()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
         {children}
@@ -47,6 +53,16 @@ export const Field = ({ label, value, set, hint, ...rest }: FieldProps) => (
     <input value={value} onChange={(e) => set(e.target.value)} {...rest} />
   </label>
 )
+
+export function Password({ label = 'Passwort', type: _, ...rest }: Partial<FieldProps> & Pick<FieldProps, 'value' | 'set'>) {
+  const [seen, setSeen] = useState(false)
+  return (
+    <div className="pw">
+      <Field label={label} type={seen ? 'text' : 'password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} {...rest} />
+      <button type="button" aria-label={seen ? 'Passwort verbergen' : 'Passwort zeigen'} onClick={() => setSeen(!seen)}>{seen ? 'Verbergen' : 'Zeigen'}</button>
+    </div>
+  )
+}
 
 export function Copy({ text, children }: { text: string; children: string }) {
   const [state, setState] = useState('')
@@ -119,7 +135,7 @@ export function PayTo({ group, member, cents, reference }: { group: string; memb
     <>
       <img className="qr" src={img} alt={`QR-Code für eine Überweisung von ${eur(cents)} an ${p.name}`} />
       <p className="to">{p.name}<br /><span className="iban">{showIban(p.iban)}</span><br /><b>{eur(cents)}</b></p>
-      <p>Speichere den QR-Code oder scanne ihn von einem anderen Gerät. In deiner Banking-App sind dann Empfänger, IBAN und Betrag ausgefüllt. In George kannst du auch das gespeicherte Bild einlesen.</p>
+      <p className="note">Lies den QR-Code in deiner Banking-App ein, dann ist alles ausgefüllt. In George geht das auch mit dem gespeicherten Bild.</p>
       <div className="act">
         <button type="button" className="sec" onClick={save}>QR-Code speichern</button>
         <div className="two"><Copy text={p.iban}>IBAN kopieren</Copy><Copy text={plain(cents)}>Betrag kopieren</Copy></div>
