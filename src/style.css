@@ -87,6 +87,15 @@ p.note:not(.link) { background: none; padding: 0; color: var(--mut); font-size: 
 .err { color: var(--red); font-weight: 500; margin: 8px 0 }
 .err:empty { margin: 20px 0 0 }
 
+/* Startseite */
+.home h2 { font-size: 24px }
+.sumup { display: flex; justify-content: space-between; gap: 12px; align-items: baseline }
+.sumup span + span { flex: none; font-size: 17px; font-weight: 500; letter-spacing: 0; color: var(--mut); font-variant-numeric: tabular-nums }
+.due { padding-block: 14px; font-size: 19px; font-weight: 500 }
+.due small { font-weight: 400 }
+.due .tap { color: var(--main) }
+.due b { font-size: 24px; font-weight: 700; letter-spacing: -.02em }
+
 /* Bereiche */
 nav { display: grid; background: var(--card); border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)) }
 nav button { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; font-size: 13px; color: var(--mut) }

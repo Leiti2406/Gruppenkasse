@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { call, removeGroupPhotos } from './api'
 import { eur, hasOpen, parseEuro, plain, plan, sum, type Expense, type Group, type Member } from './lib'
+import type { Jump } from './Overview'
 import { ExpenseForm, ExpenseSheet, type Act } from './Sheets'
 import { Amt, Field, Form, Icon, PayTo, Sheet, Stand } from './ui'
 
@@ -9,13 +10,13 @@ type Open =
   | { k: 'pay'; cents: number } | { k: 'out'; id: string }
 
 type Props = {
-  g: Group; head: ReactNode; act: Act; say: (t: string) => void; reload: () => Promise<void>
+  g: Group; jump?: Jump; head: ReactNode; act: Act; say: (t: string) => void; reload: () => Promise<void>
   reloadGroups: () => Promise<void>; invite: () => void
 }
 
-export function GroupView({ g, head, act, say, reload, reloadGroups, invite }: Props) {
-  const [tab, setTab] = useState('start')
-  const [open, setOpen] = useState<Open | null>(null)
+export function GroupView({ g, jump, head, act, say, reload, reloadGroups, invite }: Props) {
+  const [tab, setTab] = useState(jump?.tab ?? 'start')
+  const [open, setOpen] = useState<Open | null>(jump?.pay ? { k: 'pay', cents: jump.pay } : null)
   const close = () => setOpen(null)
 
   const ende = g.mode === 'ende'

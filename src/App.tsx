@@ -4,6 +4,7 @@ import { AccountSheet, CompleteProfile, NewPassword, pending, saveProfile, SignI
 import { call, supabase } from './api'
 import { GroupView } from './Group'
 import type { Group, GroupRef, Profile } from './lib'
+import { Overview, type Jump } from './Overview'
 import { InviteSheet, NewGroupSheet } from './Sheets'
 import { Field, Form, Mark } from './ui'
 
@@ -35,6 +36,8 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
   const [groups, setGroups] = useState<GroupRef[] | null>(null)
   const [id, setId] = useState<string | null>(groupInUrl)
   const [g, setG] = useState<Group | null>(null)
+  const [all, setAll] = useState<Group[]>([])
+  const [jump, setJump] = useState<Jump>()
   const [sheet, setSheet] = useState<'' | 'account' | 'new' | 'invite'>('')
   const [toast, setToast] = useState('')
   const [fail, setFail] = useState('')
@@ -65,14 +68,15 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
   const loadGroups = useCallback(async () => {
     const list = await call<GroupRef[]>('my_groups')
     setGroups(list)
-    setId((old) => (list.some((x) => x.id === old) ? old : list[0]?.id ?? null))
+    setId((old) => (list.some((x) => x.id === old) ? old : null))
   }, [])
+  /** Lädt die offene Gruppe neu, auf der Startseite alle */
   const loadGroup = useCallback(async () => {
     const want = current.current
-    if (!want) return
+    if (!want) return setAll(await Promise.all((groups ?? []).map((x) => call<Group>('group_state', { p_group: x.id }))))
     const s = await call<Group>('group_state', { p_group: want })
     if (current.current === want) setG(s)
-  }, [])
+  }, [groups])
 
   const start = useCallback(() => {
     setFail('')
@@ -114,11 +118,18 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
   if (invite)
     return <Join token={invite} myName={first} done={async (gid) => { if (gid) setId(gid); await loadGroups(); inviteDone(gid) }} />
 
+  const show = (to: string | null, how?: Jump) => {
+    setJump(how)
+    setG(all.find((x) => x.id === to) ?? null)
+    setId(to)
+  }
+  const states = groups.flatMap((x) => all.find((s) => s.id === x.id) ?? [])
   const head = (
     <div className="heads">
       <div className="grps" ref={strip}>
+        {groups.length > 0 && <button className="grp" aria-pressed={!id} onClick={() => show(null)}>Alle</button>}
         {groups.map((x) => (
-          <button key={x.id} className="grp" aria-pressed={x.id === id} onClick={() => setId(x.id)}>{x.title}</button>
+          <button key={x.id} className="grp" aria-pressed={x.id === id} onClick={() => x.id !== id && show(x.id)}>{x.title}</button>
         ))}
         <button className="grp" onClick={() => setSheet('new')}>+ Neue Gruppe</button>
       </div>
@@ -128,12 +139,12 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
   return (
     <>
       {id && g
-        ? <GroupView key={g.id} g={g} head={head} act={act} say={say} reload={loadGroup} reloadGroups={loadGroups} invite={() => setSheet('invite')} />
+        ? <GroupView key={g.id} g={g} jump={jump} head={head} act={act} say={say} reload={loadGroup} reloadGroups={loadGroups} invite={() => setSheet('invite')} />
         : <main id="main"><header className="top">{head}</header>
-            <div className="pad">{id ? <p>Wird geladen …</p> : <>
+            {!id && groups.length > 0 && states.length === groups.length ? <Overview all={states} open={show} /> : <div className="pad">{id || groups.length ? <p>Wird geladen …</p> : <>
               <h2>Noch keine Gruppe</h2><p>Leg eine an und schick den anderen den Einladungslink. Wurdest du eingeladen, öffne einfach den Link, den du bekommen hast.</p>
               <button className="pri" onClick={() => setSheet('new')}>Gruppe anlegen</button></>}
-            </div></main>}
+            </div>}</main>}
       {toast && <div id="toast" role="status"><span>{toast}</span><button onClick={() => setToast('')}>OK</button></div>}
       {sheet === 'account' && <AccountSheet email={email} profile={profile} groups={groups} onClose={() => setSheet('')}
         saved={async () => { await loadProfile(); setSheet(''); say('Gespeichert') }} />}
