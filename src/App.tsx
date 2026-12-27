@@ -6,7 +6,7 @@ import { GroupView } from './Group'
 import type { Group, GroupRef, Profile } from './lib'
 import { Overview, type Jump } from './Overview'
 import { InviteSheet, NewGroupSheet } from './Sheets'
-import { Field, Form, Mark } from './ui'
+import { Field, Form, Icon, Mark } from './ui'
 
 const inviteInUrl = () => location.hash.match(/^#\/einladung\/([0-9a-f]{20,})$/)?.[1] ?? null
 const groupInUrl = () => location.hash.match(/^#\/gruppe\/([0-9a-f-]{36})$/)?.[1] ?? null
@@ -56,13 +56,13 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
   const strip = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = strip.current?.querySelector<HTMLElement>('[aria-pressed=true]')
-    if (el) strip.current!.scrollLeft = el.offsetLeft - 16
+    strip.current?.scrollTo({ left: el ? el.offsetLeft - 4 : 0 })
   }, [id, g?.id])
 
   const say = useCallback((t: string) => {
     clearTimeout(timer.current)
     setToast(t)
-    timer.current = window.setTimeout(() => setToast(''), 6000)
+    timer.current = window.setTimeout(() => setToast(''), 4500)
   }, [])
 
   const loadProfile = useCallback(async () => {
@@ -138,14 +138,14 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
   const states = groups.flatMap((x) => all.find((s) => s.id === x.id) ?? [])
   const head = (
     <div className="heads">
+      {groups.length > 0 && <button className="grp" aria-pressed={!id} onClick={() => show(null)}>Alle</button>}
       <div className="grps" ref={strip}>
-        {groups.length > 0 && <button className="grp" aria-pressed={!id} onClick={() => show(null)}>Alle</button>}
         {groups.map((x) => (
           <button key={x.id} className="grp" aria-pressed={x.id === id} onClick={() => x.id !== id && show(x.id)}>{x.title}</button>
         ))}
-        <button className="grp" onClick={() => setSheet('new')}>+ Neue Gruppe</button>
       </div>
-      <button className="me" onClick={() => setSheet('account')}>Konto</button>
+      {groups.length > 0 && <button className="me" aria-label="Neue Gruppe" onClick={() => setSheet('new')}><Icon name="neu" /></button>}
+      <button className="me" aria-label="Konto" onClick={() => setSheet('account')}><Icon name="konto" /></button>
     </div>
   )
   return (

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { call, removePhotos, uploadPhoto } from './api'
 import { eur, parseEuro, plain, shrink, type Expense, type Group } from './lib'
-import { Copy, Field, Form, Photo, Sheet } from './ui'
+import { Av, Copy, Field, Form, Photo, Sheet } from './ui'
 
 export type Act = (fn: string, args: object, done: string) => Promise<void>
 
@@ -36,10 +36,10 @@ export function InviteSheet({ g, act, onClose }: { g: Group; act: Act; onClose: 
       <p className="note link">{url}</p>
       <div className="act">
         {'share' in navigator && <button className="pri" onClick={share}>Link teilen</button>}
-        <Copy text={url}>Link kopieren</Copy>
+        <Copy text={url} main={!('share' in navigator)}>Link kopieren</Copy>
         {g.created_by === g.me && <button className="sec" onClick={() => act('reset_invite', {}, 'Neuer Link erstellt, der alte gilt nicht mehr')}>Neuen Link erstellen</button>}
       </div>
-      <p className="note">Jeder mit diesem Link kann beitreten und sieht dann die Einträge der Gruppe. Ist er in falsche Hände geraten, erstellt die Person, die die Gruppe angelegt hat, einen neuen.</p>
+      <p className="note">Jeder mit diesem Link kann beitreten und sieht die Einträge der Gruppe.{g.created_by === g.me && ' Ein neuer Link macht den alten ungültig.'}</p>
     </Sheet>
   )
 }
@@ -119,12 +119,13 @@ export function ExpenseSheet({ g, e, act, onClose, edit, reload }: { g: Group; e
   return (
     <Sheet title={e.title} onClose={onClose}>
       {e.descr && <p style={{ overflowWrap: 'anywhere' }}>{e.descr}</p>}
-      <p>{eur(e.amount)}, {e.paid_by ? `${name(e.paid_by)} hat ausgelegt und bekommt den Betrag gutgeschrieben` : 'aus der Kasse bezahlt'}. Eingetragen von {name(e.created_by)} am {new Date(e.created_at).toLocaleDateString('de-AT')}.</p>
+      <p className="price">{eur(e.amount)}</p>
+      <p className="note">{e.paid_by ? `${name(e.paid_by)} hat ausgelegt` : 'Aus der Kasse bezahlt'}, {new Date(e.created_at).toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric' })}{e.created_by !== e.paid_by && `, eingetragen von ${name(e.created_by)}`}</p>
       {e.photo ? <Photo path={e.photo} /> : null}
       {!e.deleted && <PickPhoto label={busy ? 'Foto wird gespeichert …' : e.photo ? 'Foto ersetzen' : 'Rechnung fotografieren'} pick={pick} />}
       {err && <p className="err" role="alert">{err}</p>}
       <h2>Anteile</h2>
-      {e.shares.map((s) => <div className="row" key={s.member}><span>{name(s.member)}</span><span className="amt">{eur(s.amount)}</span></div>)}
+      {e.shares.map((s) => <div className="row" key={s.member}><Av name={name(s.member)} /><span>{name(s.member)}</span><span className="amt">{eur(s.amount)}</span></div>)}
       <div className="act">
         {e.deleted
           ? <button className="pri" onClick={async () => { await act('restore_expense', { p_id: e.id }, 'Eintrag wiederhergestellt'); onClose() }}>Wiederherstellen</button>

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { dues, eur, sum, type Due, type Group } from './lib'
-import { Sheet } from './ui'
+import { Av, Sheet } from './ui'
 
 export type Jump = { tab?: string; pay?: number; add?: boolean }
 
@@ -23,7 +23,7 @@ export function Overview({ all, head, open }: { all: Group[]; head: ReactNode; o
 
   const list = (rows: typeof items) => rows.map((d, i) => (
     <button key={i} className="row due" onClick={() => open(d.g.id, d.payable ? { pay: d.cents } : d.g.hub && d.dir !== 'have' && d.g.hub === d.g.me ? { tab: d.g.mode === 'ende' ? 'ende' : 'start' } : undefined)}>
-      <span>{d.who}<small>{[d.dir !== 'have' && d.g.title, d.draft && 'vorläufig', d.note].filter(Boolean).join(', ') || 'Mit Kasse'}</small>
+      <Av name={d.who} /><span>{d.who}<small>{[d.dir !== 'have' && d.g.title, d.draft && 'vorläufig', d.note].filter(Boolean).join(', ') || 'Mit Kasse'}</small>
         {d.payable && <small className="tap">Jetzt bezahlen</small>}</span>
       <b className={d.dir === 'owe' && !d.sent ? 'neg' : undefined}>{eur(d.cents)}</b>
     </button>
@@ -35,9 +35,9 @@ export function Overview({ all, head, open }: { all: Group[]; head: ReactNode; o
   return <>
     <main id="main">{head}<div className="pad home">
       {(asked.length > 0 || arrived.length > 0) && <><h2>Wartet auf dich</h2>
-        {asked.map((g) => <button key={g.id} className="row" onClick={() => open(g.id)}><span>Willst du die Kasse führen?<small>{nameOf(g, g.created_by)} fragt, {g.title}</small></span><i className="go">Antworten</i></button>)}
-        {arrived.map(({ g, p }) => <button key={p.id} className="row" onClick={() => open(g.id)}><span>Sind {eur(p.amount)} angekommen?<small>von {nameOf(g, p.member)}, {g.title}</small></span><i className="go">Prüfen</i></button>)}</>}
-      {owe.length ? <>{title('Du schuldest', owe)}{list(owe)}</> : <h2>Du schuldest niemandem etwas</h2>}
+        {asked.map((g) => <button key={g.id} className="row" onClick={() => open(g.id)}><Av name={nameOf(g, g.created_by)} /><span>Willst du die Kasse führen?<small>{nameOf(g, g.created_by)} fragt, {g.title}</small></span><i className="go">Antworten</i></button>)}
+        {arrived.map(({ g, p }) => <button key={p.id} className="row" onClick={() => open(g.id)}><Av name={nameOf(g, p.member)} /><span>Sind {eur(p.amount)} angekommen?<small>von {nameOf(g, p.member)}, {g.title}</small></span><i className="go">Prüfen</i></button>)}</>}
+      {owe.length ? <>{title('Du schuldest', owe)}{list(owe)}</> : <h2>Du schuldest nichts</h2>}
       {get.length > 0 && <>{title('Du bekommst', get)}{list(get)}</>}
       {have.length > 0 && <>{title('Dein Guthaben', have)}{list(have)}</>}
       {items.some((d) => d.draft) && <p className="note">Vorläufig heißt: Die Gruppe hat noch nicht abgerechnet, der Betrag kann sich noch ändern.</p>}

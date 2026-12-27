@@ -5,6 +5,8 @@ import { epcText, eur, paypalUrl, plain, showIban, type Profile } from './lib'
 
 export const Amt = ({ c }: { c: number }) => <span className={'amt' + (c < 0 ? ' neg' : '')}>{eur(c)}</span>
 
+export const Av = ({ name }: { name: string }) => <i className="av" aria-hidden="true">{[...name][0]?.toUpperCase()}</i>
+
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   // Nach der ersten Eingabe schließt ein Tippen daneben nicht mehr, sonst ist alles weg
@@ -64,13 +66,13 @@ export function Password({ label = 'Passwort', type: _, ...rest }: Partial<Field
   )
 }
 
-export function Copy({ text, children }: { text: string; children: string }) {
+export function Copy({ text, children, main }: { text: string; children: string; main?: boolean }) {
   const [state, setState] = useState('')
   const copy = async () => {
     try { await navigator.clipboard.writeText(text); setState('Kopiert') } catch { setState('Bitte oben markieren') }
     setTimeout(() => setState(''), 2500)
   }
-  return <button type="button" className="sec" onClick={copy}>{state || children}</button>
+  return <button type="button" className={main ? 'pri' : 'sec'} onClick={copy}>{state || children}</button>
 }
 
 export function Photo({ path }: { path: string }) {
@@ -170,6 +172,8 @@ const ICONS: Record<string, string> = {
   start: 'M4 11 12 4l8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM10 20v-6h4v6',
   rechnungen: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9.5 8h5M9.5 12h5',
   leute: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.5 2.7-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.200M18 14.5c2.200.8 3.5 2.800 3.5 5.5',
+  neu: 'M12 5v14M5 12h14',
+  konto: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 18.5c1-2 3.2-3 6-3s5 1 6 3',
   ende: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.3l2.800 2.7L16 9.5',
 }
 export const Icon = ({ name }: { name: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>

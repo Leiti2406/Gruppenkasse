@@ -90,13 +90,14 @@ export function dues(g: Group): Due[] {
     const need = Math.max(0, -me.balance - way)
     const note = ende ? '' : 'für die Kasse'
     if (need >= limit) out.push({ dir: 'owe', who: hub.name, cents: need, note, draft, payable: !draft })
-    if (way > 0) out.push({ dir: 'owe', who: hub.name, cents: way, note: 'überwiesen, noch nicht bestätigt', sent: true })
+    if (way > 0) out.push({ dir: 'owe', who: hub.name, cents: way, note: 'wird noch bestätigt', sent: true })
     if (ende && credit.includes(me)) out.push({ dir: 'get', who: hub.name, cents: me.balance, note: '', draft })
   } else {
     if (!ende && me.balance < 0) out.push({ dir: 'owe', who: 'Kasse', cents: -me.balance, note: 'dein eigener Anteil' })
-    const told = (id: string) => g.payments.some((p) => !p.confirmed && p.member === id)
-    out.push(...fold(debt.map((m) => ({ dir: 'get', who: m.name, cents: -m.balance, note: told(m.id) ? 'laut eigener Angabe überwiesen' : ende ? '' : 'für die Kasse', draft }))))
-    if (ende) out.push(...fold(credit.map((m) => ({ dir: 'owe', who: m.name, cents: m.balance, note: 'aus dem eingesammelten Geld', draft }))))
+    // Gemeldete Zahlungen warten auf Bestätigung und zählen hier nicht noch einmal
+    const told = (id: string) => sum(g.payments.filter((p) => !p.confirmed && p.member === id).map((p) => p.amount))
+    out.push(...fold(debt.map((m) => ({ dir: 'get' as const, who: m.name, cents: -m.balance - told(m.id), note: ende ? '' : 'für die Kasse', draft })).filter((d) => d.cents >= limit)))
+    if (ende) out.push(...fold(credit.map((m) => ({ dir: 'owe', who: m.name, cents: m.balance, note: 'zahlst du aus', draft }))))
   }
   if (!ende && me.balance > 0) out.push({ dir: 'have', who: g.title, cents: me.balance, note: '' })
   return out

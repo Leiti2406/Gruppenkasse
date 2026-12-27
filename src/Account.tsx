@@ -60,6 +60,7 @@ export function SignIn({ invited }: { invited: boolean }) {
         {view === 'up' && <><h2>Konto erstellen</h2>
           <Form key="up" submit={signUp} label="Konto erstellen" more={to('in', 'Ich habe schon ein Konto')}>
             {mail}<Password hint="Mindestens 8 Zeichen" autoComplete="new-password" value={pw} set={setPw} />
+            <h2>Für Überweisungen</h2>
             <ProfileFields v={p} set={setP} />
             <p className="note">Die App rechnet nur mit. Überweisungen gibst du immer selbst in deiner Bank frei.</p>
           </Form></>}
