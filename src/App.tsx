@@ -14,8 +14,9 @@ const groupInUrl = () => location.hash.match(/^#\/gruppe\/([0-9a-f-]{36})$/)?.[1
 const goTo = (id: string | null) => {
   if (id === groupInUrl() && !inviteInUrl()) return
   const to = id ? `#/gruppe/${id}` : location.pathname
-  if (id && !groupInUrl() && !inviteInUrl()) history.pushState(null, '', to)
-  else history.replaceState(null, '', to)
+  if (id && !groupInUrl() && !inviteInUrl()) history.pushState('vonStart', '', to)
+  else if (!id && history.state === 'vonStart') history.back()
+  else history.replaceState(history.state, '', to)
 }
 
 export function App() {
@@ -56,7 +57,7 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
   const strip = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = strip.current?.querySelector<HTMLElement>('[aria-pressed=true]')
-    strip.current?.scrollTo({ left: el ? el.offsetLeft - 4 : 0 })
+    strip.current?.scrollTo({ left: el ? el.offsetLeft - 10 : 0 })
   }, [id, g?.id])
 
   const say = useCallback((t: string) => {
@@ -97,7 +98,7 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
   }, [id, groups, invite, loadGroup, say])
 
   useEffect(() => {
-    const back = () => { if (!inviteInUrl()) { setJump(undefined); setId(groupInUrl()) } }
+    const back = () => { if (!inviteInUrl()) { setSheet(''); setJump(undefined); setId(groupInUrl()) } }
     addEventListener('popstate', back)
     return () => removeEventListener('popstate', back)
   }, [])

@@ -37,6 +37,7 @@ button:disabled { opacity: .6; cursor: default }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
 .two > button { min-height: 52px; padding-inline: 4px; font-size: 16px }
 .act { display: grid; gap: 10px; margin-top: 12px }
+.pad > .pri + .sec { margin-top: 10px }
 .btns { display: flex; gap: 8px; flex: none }
 .bar { display: flex; gap: 8px; align-items: center; justify-content: space-between }
 .lk { display: flex; gap: 18px; flex: none }
@@ -49,9 +50,10 @@ button:disabled { opacity: .6; cursor: default }
 .page .top p { margin: 0; color: var(--mut); max-width: 36ch }
 .page .pad { padding-top: 28px }
 .mark { display: block; width: 60px }
+.mail { overflow-wrap: anywhere }
 .heads { display: flex; gap: 4px; align-items: center }
 .me + .me { margin-left: 6px }
-.grps { position: relative; flex: 1; display: flex; gap: 4px; overflow-x: auto; margin: -4px 0; padding: 4px 20px 4px 4px; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 24px), #0000) }
+.grps { position: relative; flex: 1; display: flex; gap: 4px; overflow-x: auto; margin: -4px 0; padding: 4px 20px 4px 10px; scrollbar-width: none; mask-image: linear-gradient(90deg, #0000, #000 10px calc(100% - 24px), #0000) }
 .grp { flex: 0 0 auto; max-width: 200px; min-height: 44px; padding: 8px 14px; border-radius: 22px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .grp[aria-pressed=true] { background: var(--card); color: var(--ink); font-weight: 600 }
 .me { flex: none; margin-right: -10px; width: 44px; padding: 0; display: grid; place-items: center }
@@ -72,7 +74,7 @@ button:disabled { opacity: .6; cursor: default }
 .row:not(.row + .row) { border-top-left-radius: 14px; border-top-right-radius: 14px }
 .row:not(:has(+ .row)) { border-bottom-left-radius: 14px; border-bottom-right-radius: 14px }
 .row:focus-visible { outline-offset: -3px }
-.row small { display: block; color: var(--mut); font-size: 15px; line-height: 1.35 }
+.row small { display: block; hyphens: auto; color: var(--mut); font-size: 15px; line-height: 1.35 }
 .row small.d { color: var(--ink) }
 .row b, .amt { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums }
 .row > b, .row > .amt, .ren { flex: none }

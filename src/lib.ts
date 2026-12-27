@@ -86,10 +86,11 @@ export function dues(g: Group): Due[] {
   if (!ende && !g.hub) {
     if (me.balance < 0) out.push({ dir: 'owe', who: 'Kasse', cents: -me.balance, note: 'noch führt sie niemand' })
   } else if (hub.id !== me.id) {
+    // Am Ende abrechnen: Erst wenn die gemeldete Zahlung bestätigt ist, geht die nächste
     const way = sum(g.payments.filter((p) => !p.confirmed && p.member === me.id).map((p) => p.amount))
     const need = Math.max(0, -me.balance - way)
     const note = ende ? '' : 'für die Kasse'
-    if (need >= limit) out.push({ dir: 'owe', who: hub.name, cents: need, note, draft, payable: !draft })
+    if (need >= limit) out.push({ dir: 'owe', who: hub.name, cents: need, draft, ...(ende && way ? { note: 'nach der Bestätigung' } : { note, payable: !draft }) })
     if (way > 0) out.push({ dir: 'owe', who: hub.name, cents: way, note: 'wird noch bestätigt', sent: true })
     if (ende && credit.includes(me)) out.push({ dir: 'get', who: hub.name, cents: me.balance, note: '', draft })
   } else {

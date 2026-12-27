@@ -117,7 +117,7 @@ export function AccountSheet({ email, profile, onClose, saved, groups }: { email
         ? <Form key="d" label="Konto endgültig löschen" submit={remove} more={<button type="button" className="sec" onClick={() => setDel(false)}>Zurück</button>}>
             <p>E-Mail, IBAN und PayPal-Name werden gelöscht. In Gruppen mit anderen bleiben dein Name und deine Einträge stehen, damit deren Abrechnung stimmt. Gruppen, in denen nur du bist, werden ganz gelöscht. Das lässt sich nicht rückgängig machen.</p>{password}
           </Form>
-        : <><p>{email}</p><ProfileFields v={p} set={setP} />
+        : <><p className="mail">{email}</p><ProfileFields v={p} set={setP} />
             {changed && <Form key="p" label="Änderungen speichern" submit={async () => { checkProfile(p); await again(); await saveProfile(p); await saved() }}>{password}</Form>}
             <div className="act"><button type="button" className="sec" onClick={() => supabase.auth.signOut({ scope: 'local' })}>Abmelden</button><button type="button" className="sec danger" onClick={() => setDel(true)}>Konto löschen</button></div></>}
     </Sheet>

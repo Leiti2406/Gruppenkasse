@@ -36,7 +36,7 @@ export function Overview({ all, head, open }: { all: Group[]; head: ReactNode; o
     <main id="main">{head}<div className="pad home">
       {(asked.length > 0 || arrived.length > 0) && <><h2>Wartet auf dich</h2>
         {asked.map((g) => <button key={g.id} className="row" onClick={() => open(g.id)}><Av name={nameOf(g, g.created_by)} /><span>Willst du die Kasse führen?<small>{nameOf(g, g.created_by)} fragt, {g.title}</small></span><i className="go">Antworten</i></button>)}
-        {arrived.map(({ g, p }) => <button key={p.id} className="row" onClick={() => open(g.id)}><Av name={nameOf(g, p.member)} /><span>Sind {eur(p.amount)} angekommen?<small>von {nameOf(g, p.member)}, {g.title}</small></span><i className="go">Prüfen</i></button>)}</>}
+        {arrived.map(({ g, p }) => <button key={p.id} className="row" onClick={() => open(g.id)}><Av name={nameOf(g, p.member)} /><span>{eur(p.amount)} angekommen?<small>von {nameOf(g, p.member)}, {g.title}</small></span><i className="go">Prüfen</i></button>)}</>}
       {owe.length ? <>{title('Du schuldest', owe)}{list(owe)}</> : <h2>Du schuldest nichts</h2>}
       {get.length > 0 && <>{title('Du bekommst', get)}{list(get)}</>}
       {have.length > 0 && <>{title('Dein Guthaben', have)}{list(have)}</>}

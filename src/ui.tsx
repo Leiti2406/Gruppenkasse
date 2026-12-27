@@ -5,7 +5,7 @@ import { epcText, eur, paypalUrl, plain, showIban, type Profile } from './lib'
 
 export const Amt = ({ c }: { c: number }) => <span className={'amt' + (c < 0 ? ' neg' : '')}>{eur(c)}</span>
 
-export const Av = ({ name }: { name: string }) => <i className="av" aria-hidden="true">{[...name][0]?.toUpperCase()}</i>
+export const Av = ({ name }: { name: string }) => <i className="av" aria-hidden="true">{name.match(/^\d+/)?.[0] ?? [...name][0]?.toUpperCase()}</i>
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)

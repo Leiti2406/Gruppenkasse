@@ -38,6 +38,10 @@ test('Startseite: wem ich wie viel schulde', () => {
   expect(show({ members: debt, hub: 'b' })).toEqual([['owe', 'b', 3000, false, true, false]])
   // schon überwiesen: nicht noch einmal zum Bezahlen anbieten
   expect(show({ members: debt, hub: 'b', payments: [pay('a', 3000)] })).toEqual([['owe', 'b', 3000, false, false, true]])
+  // nach der Meldung kam noch etwas dazu: erst zahlbar, wenn die erste Zahlung bestätigt ist
+  expect(show({ members: debt, hub: 'b', payments: [pay('a', 1000)] })).toEqual([['owe', 'b', 2000, false, false, false], ['owe', 'b', 1000, false, false, true]])
+  // Sammelstelle: gemeldete Zahlungen zählen nicht noch einmal als offen
+  expect(show({ me: 'b', hub: 'b', members: debt, payments: [pay('a', 3000)] })).toEqual([['get', 'c', 2000, false, false, false]])
   // Sammelstelle: bekommt von den einen, gibt an die anderen weiter
   expect(show({ hub: 'a', members: [m('a', 1000), m('b', 2000), m('c', -3000)] })).toEqual([['get', 'c', 3000, false, false, false], ['owe', 'b', 2000, false, false, false]])
   // viele Leute in einer Zeile, Kleinbeträge gar nicht
