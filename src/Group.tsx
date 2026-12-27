@@ -3,7 +3,7 @@ import { call, removeGroupPhotos } from './api'
 import { eur, hasOpen, parseEuro, plain, plan, sum, type Expense, type Group, type Member } from './lib'
 import type { Jump } from './Overview'
 import { ExpenseForm, ExpenseSheet, type Act } from './Sheets'
-import { Amt, Av, Field, Form, Icon, PayTo, Sheet, Stand } from './ui'
+import { Amt, Av, Field, Form, PayTo, Sheet, Stand, TabIcon } from './ui'
 
 type Open =
   | { k: 'new' } | { k: 'edit' | 'show'; id: string } | { k: 'deposit' | 'hub' | 'add' | 'more' }
@@ -165,6 +165,8 @@ export function GroupView({ g, jump, home, head, act, say, reload, reloadGroups,
   const tabs: [string, string][] = ende
     ? [['start', 'Übersicht'], ['leute', 'Leute'], ['ende', 'Abrechnen']]
     : [['start', 'Übersicht'], ['rechnungen', 'Rechnungen'], ['leute', 'Leute'], ['ende', 'Abschluss']]
+  // Was nur diese Person erledigen kann, soll in jedem Bereich auffallen
+  const waiting = (isHub ? pendings.length : 0) + (g.asked === g.me ? 1 : 0)
   const shown = open && 'id' in open && open.k !== 'out' ? g.expenses.find((e) => e.id === open.id) : undefined
   const target = open?.k === 'out' ? by(open.id) : undefined
 
@@ -179,7 +181,7 @@ export function GroupView({ g, jump, home, head, act, say, reload, reloadGroups,
   return <>
     <main id="main" key={tab}><header className="top">{head}{tab === 'start' && hero}</header><div className="pad">{views[tab]()}</div></main>
     <nav aria-label="Bereiche" style={{ gridTemplateColumns: `repeat(${tabs.length},1fr)` }}>
-      {tabs.map(([k, v]) => <button key={k} aria-current={k === tab ? 'page' : undefined} onClick={() => setTab(k)}><Icon name={k} />{v}</button>)}</nav>
+      {tabs.map(([k, v]) => <button key={k} aria-current={k === tab ? 'page' : undefined} onClick={() => setTab(k)}><TabIcon name={k} />{v}{k === 'start' && waiting > 0 && <span className="badge" aria-label={`${waiting} offen`}>{waiting}</span>}</button>)}</nav>
 
     {open?.k === 'new' && <ExpenseForm g={g} onClose={close} done={finished} />}
     {open?.k === 'edit' && shown && <ExpenseForm g={g} old={shown} onClose={close} done={finished} />}
@@ -235,13 +237,13 @@ function Settings({ g, onClose, saved, left }: { g: Group; onClose: () => void; 
   const maker = g.created_by === g.me
   const limits = maker || g.hub === g.me
   const alone = g.members.filter((m) => m.joined).length === 1
-  if (sure === 'delete') return <Sheet title="Gruppe löschen?" onClose={onClose}><Form label="Endgültig löschen" submit={async () => {
+  if (sure === 'delete') return <Sheet title="Gruppe löschen?" onClose={onClose}><Form danger label="Endgültig löschen" submit={async () => {
     if (!alone && hasOpen(g)) throw new Error('Es sind noch Beträge offen. Rechnet zuerst ab.')
     await removeGroupPhotos(g.id)
     await call('delete_group', { p_group: g.id })
     await left()
   }}><p>„{g.title}“ verschwindet mit allen Einträgen und Fotos für alle Mitglieder. Das lässt sich nicht rückgängig machen.</p></Form></Sheet>
-  if (sure === 'leave') return <Sheet title="Gruppe verlassen?" onClose={onClose}><Form label="Verlassen" submit={async () => { await call('leave_group', { p_group: g.id }); await left() }}>
+  if (sure === 'leave') return <Sheet title="Gruppe verlassen?" onClose={onClose}><Form danger label="Verlassen" submit={async () => { await call('leave_group', { p_group: g.id }); await left() }}>
     <p>Du siehst „{g.title}“ dann nicht mehr. Dein Name bleibt in den bisherigen Einträgen stehen.</p></Form></Sheet>
   return <Sheet title="Einstellungen der Gruppe" onClose={onClose}>
     <Form label="Speichern" submit={async () => {
