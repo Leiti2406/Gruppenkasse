@@ -5,13 +5,21 @@ import { epcText, eur, paypalUrl, plain, showIban, type Profile } from './lib'
 
 export const Amt = ({ c }: { c: number }) => <span className={'amt' + (c < 0 ? ' neg' : '')}>{eur(c)}</span>
 
+export const Av = ({ name }: { name: string }) => <i className="av" aria-hidden="true">{name.match(/^\d+/)?.[0] ?? [...name][0]?.toUpperCase()}</i>
+
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => ref.current?.showModal(), [])
+  // Nach der ersten Eingabe schließt ein Tippen daneben nicht mehr, sonst ist alles weg
+  const typed = useRef(false)
+  useEffect(() => {
+    ref.current?.showModal()
+    ref.current?.querySelector<HTMLElement>('[data-first]')?.focus()
+  }, [])
   return (
-    <dialog ref={ref} aria-label={title} onClose={onClose} onClick={(e) => e.target === ref.current && e.detail > 0 && ref.current.close()}>
+    <dialog ref={ref} aria-label={title} onClose={onClose} onInput={() => { typed.current = true }}
+      onClick={(e) => e.target === ref.current && e.detail > 0 && !typed.current && ref.current.close()}>
       <div className="sheet">
-        <div className="bar"><h2>{title}</h2><button type="button" className="x" aria-label="Schließen" onClick={() => ref.current?.close()}>✕</button></div>
+        <div className="bar"><h2>{title}</h2><button type="button" className="x" aria-label="Schließen" onClick={() => ref.current?.close()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
         {children}
       </div>
     </dialog>
@@ -48,13 +56,23 @@ export const Field = ({ label, value, set, hint, ...rest }: FieldProps) => (
   </label>
 )
 
-export function Copy({ text, children }: { text: string; children: string }) {
+export function Password({ label = 'Passwort', type: _, ...rest }: Partial<FieldProps> & Pick<FieldProps, 'value' | 'set'>) {
+  const [seen, setSeen] = useState(false)
+  return (
+    <div className="pw">
+      <Field label={label} type={seen ? 'text' : 'password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} {...rest} />
+      <button type="button" aria-label={seen ? 'Passwort verbergen' : 'Passwort zeigen'} onClick={() => setSeen(!seen)}>{seen ? 'Verbergen' : 'Zeigen'}</button>
+    </div>
+  )
+}
+
+export function Copy({ text, children, main }: { text: string; children: string; main?: boolean }) {
   const [state, setState] = useState('')
   const copy = async () => {
     try { await navigator.clipboard.writeText(text); setState('Kopiert') } catch { setState('Bitte oben markieren') }
     setTimeout(() => setState(''), 2500)
   }
-  return <button type="button" className="sec" onClick={copy}>{state || children}</button>
+  return <button type="button" className={main ? 'pri' : 'sec'} onClick={copy}>{state || children}</button>
 }
 
 export function Photo({ path }: { path: string }) {
@@ -119,7 +137,7 @@ export function PayTo({ group, member, cents, reference }: { group: string; memb
     <>
       <img className="qr" src={img} alt={`QR-Code für eine Überweisung von ${eur(cents)} an ${p.name}`} />
       <p className="to">{p.name}<br /><span className="iban">{showIban(p.iban)}</span><br /><b>{eur(cents)}</b></p>
-      <p>Speichere den QR-Code oder scanne ihn von einem anderen Gerät. In deiner Banking-App sind dann Empfänger, IBAN und Betrag ausgefüllt. In George kannst du auch das gespeicherte Bild einlesen.</p>
+      <p className="note">Lies den QR-Code in deiner Banking-App ein, dann ist alles ausgefüllt. In George geht das auch mit dem gespeicherten Bild.</p>
       <div className="act">
         <button type="button" className="sec" onClick={save}>QR-Code speichern</button>
         <div className="two"><Copy text={p.iban}>IBAN kopieren</Copy><Copy text={plain(cents)}>Betrag kopieren</Copy></div>
@@ -129,33 +147,33 @@ export function PayTo({ group, member, cents, reference }: { group: string; memb
   )
 }
 
-export const PotPic = ({ fill }: { fill: number }) => {
-  const f = Math.max(0, Math.min(1, fill)), y = 118 - f * 68
+/** Der eigene Stand. Mit fill zeigt ein Balken, wie voll die Kasse ist. */
+export function Stand({ label, cents, owes, fill, children }: { label: string; cents: number; owes: boolean; fill?: number; children: ReactNode }) {
+  const text = eur(cents)
   return (
-    <svg viewBox="0 0 160 140" role="img" aria-label={`Topf, zu ${Math.round(f * 100)} Prozent gefüllt`}>
-      <defs><clipPath id="c"><path d="M28 44h104v62a18 18 0 0 1-18 18H46a18 18 0 0 1-18-18z" /></clipPath></defs>
-      <path d="M28 62H14a8 8 0 0 0 0 20h14M132 62h14a8 8 0 0 1 0 20h-14" fill="none" stroke="#fff" strokeWidth="8" />
-      <g clipPath="url(#c)"><path fill="#f4f2ff" d="M20 40h120v90H20z" /><path fill="#ff6a4d" d={`M20 ${y}q30-9 60 0t60 0v90H20z`} /><path fill="#15172b" opacity=".13" d="M112 40h30v90h-30z" /></g>
-      <rect x="22" y="37" width="116" height="10" rx="5" fill="#fff" />
-      <g fill="#ffb09f" stroke="#ff6a4d" strokeWidth="3"><circle cx="66" cy="18" r="11" /><circle cx="94" cy="10" r="8" /></g>
-    </svg>
+    <div className={'stand' + (owes ? ' owes' : '')}>
+      <p>{label}</p>
+      <strong style={{ fontSize: Math.min(56, 520 / text.length) }}>{text}</strong>
+      <p>{children}</p>
+      {fill !== undefined && <div className="level" aria-hidden="true"><i style={{ width: `${Math.min(1, fill) * 100}%` }} /></div>}
+    </div>
   )
 }
-export const GrillPic = () => (
-  <svg viewBox="0 0 160 140" role="img" aria-label="Kugelgrill mit Würsteln">
-    <path d="M52 92 34 136M108 92l18 44M80 96v40" stroke="#c9cdf0" strokeWidth="6" strokeLinecap="round" />
-    <path d="M20 58h120a60 48 0 0 1-120 0z" fill="#15172b" /><path d="M98 58h42a60 48 0 0 1-60 48q20-20 18-48z" fill="#000" opacity=".4" />
-    <rect x="14" y="52" width="132" height="8" rx="4" fill="#fff" />
-    <g fill="none" strokeLinecap="round">
-      <path d="M34 42q18 8 38 0M84 42q18 8 38 0" stroke="#ff6a4d" strokeWidth="14" />
-      <path d="M36 39q17 7 33 1M86 39q17 7 33 1" stroke="#ffb09f" strokeWidth="3" />
-      <path d="M56 26q-7-8 0-15M104 26q-7-8 0-15" stroke="#fff" strokeWidth="4" opacity=".7" />
-    </g>
+
+/** Das Zeichen der App: eine Strichliste mit fünf Strichen */
+export const Mark = () => (
+  <svg className="mark" viewBox="0 0 60 60" aria-hidden="true" fill="none" stroke="#fff" strokeWidth="3.6" strokeLinecap="round">
+    <rect width="60" height="60" rx="14" fill="#0b7a4b" stroke="none" />
+    <path d="M18 17v26M26 17v26M34 17v26M42 17v26M12 37 48 23" />
   </svg>
 )
-export const BonPic = () => (
-  <svg viewBox="0 0 160 140" role="img" aria-label="Rechnung">
-    <path d="M44 8h72v116l-9-8-9 8-9-8-9 8-9-8-9 8-9-8-9 8z" fill="#fff" /><path d="M98 8h18v116l-9-8-9 8z" fill="#15172b" opacity=".12" />
-    <path d="M56 30h34M56 46h44M56 62h28" stroke="#15172b" strokeWidth="5" strokeLinecap="round" /><path d="M56 88h48" stroke="#ff6a4d" strokeWidth="10" strokeLinecap="round" />
-  </svg>
-)
+
+const ICONS: Record<string, string> = {
+  start: 'M4 11 12 4l8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM10 20v-6h4v6',
+  rechnungen: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9.5 8h5M9.5 12h5',
+  leute: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.5 2.7-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.200M18 14.5c2.200.8 3.5 2.800 3.5 5.5',
+  neu: 'M12 5v14M5 12h14',
+  konto: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 18.5c1-2 3.2-3 6-3s5 1 6 3',
+  ende: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.3l2.800 2.7L16 9.5',
+}
+export const Icon = ({ name }: { name: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>

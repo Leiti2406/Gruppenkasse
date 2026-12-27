@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { call, removePhotos, uploadPhoto } from './api'
 import { eur, parseEuro, plain, shrink, type Expense, type Group } from './lib'
-import { Copy, Field, Form, Photo, Sheet } from './ui'
+import { Av, Copy, Field, Form, Photo, Sheet } from './ui'
 
 export type Act = (fn: string, args: object, done: string) => Promise<void>
 
@@ -15,7 +15,7 @@ export function NewGroupSheet({ myName, onClose, done }: { myName: string; onClo
   return (
     <Sheet title="Neue Gruppe" onClose={onClose}>
       <Form submit={submit} label="Gruppe anlegen">
-        <Field label="Name der Gruppe" value={title} set={setTitle} maxLength={40} autoComplete="off" placeholder="z. B. Urlaub Kroatien" />
+        <Field label="Name der Gruppe" value={title} set={setTitle} maxLength={40} autoComplete="off" placeholder="z. B. Urlaub Kroatien" data-first />
         <fieldset className="kind"><legend>Wie wird abgerechnet?</legend>
           <label><input type="radio" name="mode" checked={mode === 'ende'} onChange={() => setMode('ende')} /><span><b>Am Ende abrechnen</b>Niemand zahlt im Voraus. Wer etwas kauft, trägt es ein.</span></label>
           <label><input type="radio" name="mode" checked={mode === 'kasse'} onChange={() => setMode('kasse')} /><span><b>Mit Kasse</b>Alle zahlen im Voraus ein, bezahlt wird aus dem Topf.</span></label>
@@ -36,10 +36,10 @@ export function InviteSheet({ g, act, onClose }: { g: Group; act: Act; onClose: 
       <p className="note link">{url}</p>
       <div className="act">
         {'share' in navigator && <button className="pri" onClick={share}>Link teilen</button>}
-        <Copy text={url}>Link kopieren</Copy>
+        <Copy text={url} main={!('share' in navigator)}>Link kopieren</Copy>
         {g.created_by === g.me && <button className="sec" onClick={() => act('reset_invite', {}, 'Neuer Link erstellt, der alte gilt nicht mehr')}>Neuen Link erstellen</button>}
       </div>
-      <p className="note">Jeder mit diesem Link kann beitreten und sieht dann die Einträge der Gruppe. Ist er in falsche Hände geraten, erstellt die Person, die die Gruppe angelegt hat, einen neuen.</p>
+      <p className="note">Jeder mit diesem Link kann beitreten und sieht die Einträge der Gruppe.{g.created_by === g.me && ' Ein neuer Link macht den alten ungültig.'}</p>
     </Sheet>
   )
 }
@@ -81,12 +81,12 @@ export function ExpenseForm({ g, old, onClose, done }: { g: Group; old?: Expense
   return (
     <Sheet title={old ? `${word} ändern` : `${word} eintragen`} onClose={onClose}>
       <Form submit={submit} label={old ? 'Speichern' : 'Eintragen'}>
+        <Field label="Betrag in Euro" className="sum" data-first={old ? undefined : true} value={amount} set={setAmount} inputMode="decimal" autoComplete="off" placeholder="0,00" />
+        <Field label="Was ist es?" value={title} set={setTitle} maxLength={40} autoComplete="off" placeholder={g.mode === 'ende' ? 'z. B. Salat und Brot' : 'z. B. Abendessen'} />
+        <Field label="Beschreibung (freiwillig)" value={descr} set={setDescr} maxLength={120} autoComplete="off" placeholder="z. B. Pizza für alle, inkl. Trinkgeld" />
         {preview ? <img className="foto" src={preview} alt="Foto der Rechnung" /> : old?.photo && <Photo path={old.photo} />}
         <PickPhoto label={photo || old?.photo ? 'Anderes Foto nehmen' : 'Rechnung fotografieren'} pick={pick} />
         {photoErr && <p className="err" role="alert">{photoErr}</p>}
-        <Field label="Was ist es?" value={title} set={setTitle} maxLength={40} autoComplete="off" placeholder={g.mode === 'ende' ? 'z. B. Salat und Brot' : 'z. B. Abendessen'} />
-        <Field label="Beschreibung (freiwillig)" value={descr} set={setDescr} maxLength={120} autoComplete="off" placeholder="z. B. Pizza für alle, inkl. Trinkgeld" />
-        <Field label="Betrag in Euro" value={amount} set={setAmount} inputMode="decimal" autoComplete="off" placeholder="0,00" />
         <label className="f">Wer hat bezahlt?
           <select value={by} onChange={(e) => setBy(e.target.value)}>
             {g.mode === 'kasse' && hub && <option value="">Aus der Kasse ({hub.name})</option>}
@@ -119,17 +119,18 @@ export function ExpenseSheet({ g, e, act, onClose, edit, reload }: { g: Group; e
   return (
     <Sheet title={e.title} onClose={onClose}>
       {e.descr && <p style={{ overflowWrap: 'anywhere' }}>{e.descr}</p>}
-      <p>{eur(e.amount)}, {e.paid_by ? `${name(e.paid_by)} hat ausgelegt und bekommt den Betrag gutgeschrieben` : 'aus der Kasse bezahlt'}. Eingetragen von {name(e.created_by)} am {new Date(e.created_at).toLocaleDateString('de-AT')}.</p>
-      {e.photo ? <Photo path={e.photo} /> : <p className="note">Zu diesem Eintrag fehlt die Rechnung noch.</p>}
+      <p className="price">{eur(e.amount)}</p>
+      <p className="note">{e.paid_by ? `${name(e.paid_by)} hat ausgelegt` : 'Aus der Kasse bezahlt'}, {new Date(e.created_at).toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric' })}{e.created_by !== e.paid_by && `, eingetragen von ${name(e.created_by)}`}</p>
+      {e.photo ? <Photo path={e.photo} /> : null}
       {!e.deleted && <PickPhoto label={busy ? 'Foto wird gespeichert …' : e.photo ? 'Foto ersetzen' : 'Rechnung fotografieren'} pick={pick} />}
       {err && <p className="err" role="alert">{err}</p>}
       <h2>Anteile</h2>
-      {e.shares.map((s) => <div className="row" key={s.member}><span>{name(s.member)}</span><span className="amt">{eur(s.amount)}</span></div>)}
+      {e.shares.map((s) => <div className="row" key={s.member}><Av name={name(s.member)} /><span>{name(s.member)}</span><span className="amt">{eur(s.amount)}</span></div>)}
       <div className="act">
         {e.deleted
           ? <button className="pri" onClick={async () => { await act('restore_expense', { p_id: e.id }, 'Eintrag wiederhergestellt'); onClose() }}>Wiederherstellen</button>
           : <><button className="sec" onClick={edit}>{word} ändern</button>
-            <button className="sec" onClick={async () => { await act('delete_expense', { p_id: e.id }, 'Gelöscht. Unten in der Liste lässt sich der Eintrag wiederherstellen.'); onClose() }}>{word} löschen</button></>}
+            <button className="sec danger" onClick={async () => { await act('delete_expense', { p_id: e.id }, 'Gelöscht. Unten in der Liste lässt sich der Eintrag wiederherstellen.'); onClose() }}>{word} löschen</button></>}
       </div>
     </Sheet>
   )

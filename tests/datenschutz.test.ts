@@ -145,3 +145,34 @@ test('verlassen und Konto löschen', async () => {
   await users[0].call('delete_group', { p_group: g })
   expect(await users[0].call('my_groups')).toEqual([])
 })
+
+test('Sammelstelle geht nach dem Abschluss, die Gruppe kann weitermachen', async () => {
+  for (const how of ['leave_group', 'delete_account']) {
+    const { g, users, ids, buy } = await groupOf('ende', 3)
+    await buy(0, 0, 9000)
+    await users[0].call('settle', { p_group: g })
+    await expect(users[0].call(how, how === 'leave_group' ? { p_group: g } : {})).rejects.toThrow(/Geld/)
+    for (const i of [1, 2]) await users[0].call('pay_in', { p_group: g, p_member: ids[i], p_amount: 3000 })
+    await users[0].call(how, how === 'leave_group' ? { p_group: g } : {})
+
+    const state = () => users[1].call('group_state', { p_group: g })
+    let s = await state()
+    expect([s.hub, s.cash, s.members.map((m: any) => m.balance)]).toEqual([null, 0, [0, 0, 0]])
+    // Neue Runde: jemand mit Konto sammelt, und die IBAN ist da
+    await users[1].call('save_expense', { p_group: g, p_id: null, p_title: 'Neu', p_descr: '', p_amount: 6000, p_paid_by: ids[1], p_who: [ids[1], ids[2]], p_photo: null })
+    await users[2].call('settle', { p_group: g })
+    s = await state()
+    expect([s.hub, s.members.map((m: any) => m.balance)]).toEqual([ids[1], [0, 3000, -3000]])
+    expect(await users[2].call('payment_details', { p_group: g, p_member: ids[1] })).toHaveProperty('iban')
+  }
+})
+
+test('Wer nur einen Kleinbetrag offen hat, kann die Gruppe verlassen', async () => {
+  const { g, users, buy, bal } = await groupOf('ende', 2)
+  await buy(0, 0, 100)
+  await users[1].call('leave_group', { p_group: g })
+  expect(await bal()).toEqual([50, -50])
+  const b = await groupOf('ende', 2)
+  await b.buy(0, 0, 1000)
+  await expect(b.users[1].call('leave_group', { p_group: b.g })).rejects.toThrow(/Stand/)
+})

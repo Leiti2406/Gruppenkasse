@@ -1,22 +1,25 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { call, removeGroupPhotos } from './api'
 import { eur, hasOpen, parseEuro, plain, plan, sum, type Expense, type Group, type Member } from './lib'
+import type { Jump } from './Overview'
 import { ExpenseForm, ExpenseSheet, type Act } from './Sheets'
-import { Amt, BonPic, Field, Form, GrillPic, PayTo, PotPic, Sheet } from './ui'
+import { Amt, Av, Field, Form, Icon, PayTo, Sheet, Stand } from './ui'
 
 type Open =
-  | { k: 'new' } | { k: 'edit' | 'show'; id: string } | { k: 'rename' | 'deposit' | 'hub' | 'add' | 'more' }
+  | { k: 'new' } | { k: 'edit' | 'show'; id: string } | { k: 'deposit' | 'hub' | 'add' | 'more' }
   | { k: 'pay'; cents: number } | { k: 'out'; id: string }
 
 type Props = {
-  g: Group; head: ReactNode; act: Act; say: (t: string) => void; reload: () => Promise<void>
+  g: Group; jump?: Jump; home: () => void; head: ReactNode; act: Act; say: (t: string) => void; reload: () => Promise<void>
   reloadGroups: () => Promise<void>; invite: () => void
 }
 
-export function GroupView({ g, head, act, say, reload, reloadGroups, invite }: Props) {
-  const [tab, setTab] = useState('start')
-  const [open, setOpen] = useState<Open | null>(null)
-  const close = () => setOpen(null)
+export function GroupView({ g, jump, home, head, act, say, reload, reloadGroups, invite }: Props) {
+  const [tab, setTab] = useState(jump?.tab ?? 'start')
+  const [open, setOpen] = useState<Open | null>(jump?.pay ? { k: 'pay', cents: jump.pay } : jump?.add ? { k: 'new' } : null)
+  // Wer von der Startseite direkt hierher kam, landet danach wieder dort
+  const quick = useRef(!!(jump?.pay || jump?.add))
+  const close = () => { setOpen(null); if (quick.current) home() }
 
   const ende = g.mode === 'ende'
   const by = (id: string | null) => g.members.find((m) => m.id === id)
@@ -40,7 +43,7 @@ export function GroupView({ g, head, act, say, reload, reloadGroups, invite }: P
   const row = (e: Expense) => (
     <button key={e.id} className={'row' + (e.deleted ? ' gone' : '')} onClick={() => setOpen({ k: 'show', id: e.id })}>
       <span>{e.title}{e.descr && <small className="d">{e.descr}</small>}
-        <small>{e.deleted ? `Gelöscht von ${name(e.deleted_by)}` : <>{e.paid_by ? `${name(e.paid_by)} hat ausgelegt` : 'Aus der Kasse'}, {e.shares.length} {e.shares.length === 1 ? 'Person' : 'Personen'}<br />{e.photo ? 'Rechnung gespeichert' : 'Rechnung fehlt noch'}</>}</small></span>
+        <small>{e.deleted ? `Gelöscht von ${name(e.deleted_by)}` : [e.paid_by ? `${name(e.paid_by)} hat ausgelegt` : 'Aus der Kasse', e.shares.length < g.members.length && `für ${e.shares.length} von ${g.members.length}`, e.photo && 'mit Foto'].filter(Boolean).join(', ')}</small></span>
       <b>{eur(e.amount)}</b>
     </button>
   )
@@ -87,20 +90,19 @@ export function GroupView({ g, head, act, say, reload, reloadGroups, invite }: P
       <div className="row" key={p.id}><span>{p.kind === 'in' ? `Von ${name(p.member)}` : `An ${name(p.member)}`}<small>{eur(p.amount)}, {new Date(p.created_at).toLocaleDateString('de-AT')}</small></span>
         {isHub && <button className="sec" onClick={() => act('cancel_payment', { p_id: p.id }, 'Zahlung zurückgenommen')}>Rückgängig</button>}</div>))}</>
   )
-  const noIban = (m: Member) => !m.joined && ', noch nicht beigetreten'
   const outRow = (m: Member) => (
-    <div className="row" key={m.id}><span>{m.name}<small>{eur(m.balance)}{noIban(m)}</small></span>
-      {isHub && <button className="sec" aria-label={`${m.name} auszahlen`} onClick={() => setOpen({ k: 'out', id: m.id })}>Auszahlen</button>}</div>
+    <div className="row" key={m.id}><Av name={m.name} /><span>{m.name}{(isHub || !m.joined) && <small>{[isHub && eur(m.balance), !m.joined && 'ohne Konto'].filter(Boolean).join(', ')}</small>}</span>
+      {!isHub ? <Amt c={m.balance} /> : <button className="sec" aria-label={`${m.name} auszahlen`} onClick={() => setOpen({ k: 'out', id: m.id })}>Auszahlen</button>}</div>
   )
   const small = rest.length > 0 && (
     <><h2>{ende ? `Unter ${eur(limit)}, wird nicht überwiesen` : 'Bleibt fürs nächste Mal'}</h2>{rest.map((m) => (
-      <div className="row" key={m.id}><span>{m.name}</span><span className="btns" style={{ alignItems: 'center' }}><Amt c={m.balance} />
+      <div className="row" key={m.id}><Av name={m.name} /><span>{m.name}</span><span className="btns" style={{ alignItems: 'center' }}><Amt c={m.balance} />
         {!ende && m.balance > 0 && (isHub || m.id === g.me) && <button className="sec" onClick={() => act('want_payout', { p_member: m.id }, `${m.name} bekommt den Rest ausgezahlt`)}>Doch auszahlen</button>}</span></div>))}</>
   )
 
   const views: Record<string, () => ReactNode> = ende ? {
     start: () => <>{add()}
-      {!g.hub ? <p className="note">Jeder kauft ein und trägt es selbst ein. Niemand muss vorab einzahlen.{me.balance < 0 && hub.id !== g.me && <> Stand jetzt zahlst du {hub.name} am Ende <b>{eur(-me.balance)}</b>.</>}</p>
+      {!g.hub ? (!live.length || (me.balance < 0 && hub.id !== g.me)) && <p className="note">{!live.length && 'Jeder kauft ein und trägt es selbst ein. Niemand muss vorab einzahlen.'}{me.balance < 0 && hub.id !== g.me && <>Stand jetzt zahlst du {hub.name} am Ende <b>{eur(-me.balance)}</b>.</>}</p>
         : isHub ? <p className="note">Du hast am meisten ausgelegt, darum zahlen alle an dich. Was noch fehlt, siehst du unter Abrechnen.</p>
         : onTheWay || owe(hub.name) || <p className="note">Für dich ist nichts mehr zu überweisen.</p>}
       {arrivals}{alone}<h2>{words}</h2>{list(live)}{tip}{bin}</>,
@@ -115,7 +117,9 @@ export function GroupView({ g, head, act, say, reload, reloadGroups, invite }: P
         {arrivals}
         {debt.length > 0 && <><h2>Zahlen an {hub.name}</h2>{debt.map((m) => {
           const told = pendings.some((p) => p.member === m.id)
-          return <div className="row" key={m.id}><span>{m.name}<small>{eur(-m.balance)}{told && `, laut ${m.name} überwiesen`}</small></span>
+          const button = (isHub || (g.hub && m.id === g.me)) && !told
+          return <div className="row" key={m.id}><Av name={m.name} /><span>{m.name}{(button || told) && <small>{[button && eur(-m.balance), told && 'wird noch bestätigt'].filter(Boolean).join(', ')}</small>}</span>
+            {!button && <span className="amt">{eur(-m.balance)}</span>}
             {isHub && !told ? <button className="sec" aria-label={`Zahlung von ${m.name} angekommen`} onClick={() => act('pay_in', { p_member: m.id, p_amount: -m.balance }, `${eur(-m.balance)} von ${m.name} angekommen`)}>Angekommen</button>
               : g.hub && m.id === g.me && !told && <button className="sec" onClick={() => setOpen({ k: 'pay', cents: -m.balance })}>Bezahlen</button>}</div>
         })}</>}
@@ -135,7 +139,7 @@ export function GroupView({ g, head, act, say, reload, reloadGroups, invite }: P
       <h2>Abschluss</h2>{!isHub && <p className="note">Auszahlen kann nur {hub.name}. Du siehst hier, was geplant ist.</p>}
       {ownShare}
       {pendings.length > 0 && <p className="note">Noch nicht bestätigte Einzahlungen: {pendings.length}. Am besten zuerst in der Übersicht bestätigen.</p>}
-      {debt.length > 0 && <><h2>Müssen noch nachzahlen</h2>{debt.map((m) => <div className="row" key={m.id}><span>{m.name}</span><Amt c={m.balance} /></div>)}</>}
+      {debt.length > 0 && <><h2>Müssen noch nachzahlen</h2>{debt.map((m) => <div className="row" key={m.id}><Av name={m.name} /><span>{m.name}</span><span className="amt neg">{eur(-m.balance)}</span></div>)}</>}
       <h2>{credit.length ? `${credit.length} ${credit.length > 1 ? 'Auszahlungen' : 'Auszahlung'}, zusammen ${eur(sum(credit.map((m) => m.balance)))}` : 'Keine Auszahlung offen'}</h2>
       {isHub && credit.length > 1 && <button className="pri" onClick={() => setOpen({ k: 'out', id: credit[0].id })}>Der Reihe nach auszahlen</button>}
       {credit.map(outRow)}{small}
@@ -145,17 +149,19 @@ export function GroupView({ g, head, act, say, reload, reloadGroups, invite }: P
   function people() {
     return <><h2>Stand aller {g.members.length} Leute</h2>
       {[...g.members].sort((a, b) => a.balance - b.balance).map((m) => (
-        <div className="row" key={m.id}><span>{m.name}{m.id === g.me && ' (du)'}{m.id === g.hub && ' (sammelt Geld)'}{!m.joined && <small>Noch nicht beigetreten</small>}</span><Amt c={m.balance} /></div>))}
-      {!ende && <div className="row"><span>Zusammen, gleich dem Kassenstand</span><Amt c={g.cash} /></div>}
-      <div className="act"><button className="pri" onClick={invite}>Leute einladen</button><button className="sec" onClick={() => setOpen({ k: 'add' })}>Namen hinzufügen oder entfernen</button><button className="sec" onClick={() => setOpen({ k: 'more' })}>Einstellungen der Gruppe</button></div></>
+        <div className="row" key={m.id}><Av name={m.name} /><span>{m.name}{m.id === g.me && ' (du)'}<small>{[m.id === g.hub && (ende ? 'sammelt das Geld' : 'führt die Kasse'), m.balance < 0 ? (ende ? 'zahlt noch' : 'zahlt noch ein') : m.balance > 0 ? (ende ? 'bekommt' : 'Guthaben') : 'ausgeglichen', !m.joined && 'ohne Konto'].filter(Boolean).join(', ')}</small></span><span className={'amt' + (m.balance < 0 ? ' neg' : '')}>{eur(Math.abs(m.balance))}</span></div>))}
+      {!ende && <div className="row"><span>In der Kasse</span><Amt c={g.cash} /></div>}
+      <div className="act"><button className="pri" onClick={invite}>Leute einladen</button><button className="sec" onClick={() => setOpen({ k: 'add' })}>Namen hinzufügen oder entfernen</button></div></>
   }
 
   const total = sum(live.map((e) => e.amount))
   const paidIn = sum(g.payments.filter((p) => p.confirmed && p.kind === 'in').map((p) => p.amount))
-  const title = <><button className="ren" onClick={() => setOpen({ k: 'rename' })}>Gruppe umbenennen</button><p>{g.members.length} {g.members.length === 1 ? 'Person' : 'Leute'}</p></>
-  const hero = ende
-    ? <div className="hero"><div>{title}<p style={{ marginTop: 14 }}>{me.balance > 0 ? 'Du bekommst noch' : me.balance < 0 ? 'Du zahlst noch' : 'Alles beglichen'}</p><strong>{eur(Math.abs(me.balance))}</strong><p>Ausgaben: {eur(total)}</p></div>{/grill/i.test(g.title) ? <GrillPic /> : <BonPic />}</div>
-    : <div className="hero"><div>{title}<p style={{ marginTop: 14 }}>{isHub ? 'In der Kasse' : 'Dein Guthaben'}</p><strong>{eur(isHub ? g.cash : me.balance)}</strong><p>{isHub ? `davon deins: ${eur(me.balance)}` : `In der Kasse: ${eur(g.cash)}`}</p></div><PotPic fill={paidIn ? g.cash / paidIn : 0} /></div>
+  const hero = <>
+    <div className="cap"><p>{g.members.length} {g.members.length === 1 ? 'Person' : 'Leute'}, {ende ? 'am Ende abrechnen' : 'mit Kasse'}</p><button className="ren" onClick={() => setOpen({ k: 'more' })}>Einstellungen</button></div>
+    {ende
+      ? <Stand label={me.balance > 0 ? 'Du bekommst noch' : me.balance < 0 ? 'Du zahlst noch' : live.length ? 'Alles beglichen' : 'Noch nichts offen'} cents={Math.abs(me.balance)} owes={me.balance < 0}>Ausgaben: {eur(total)}</Stand>
+      : <Stand label={isHub ? 'In der Kasse' : 'Dein Guthaben'} cents={isHub ? g.cash : me.balance} owes={(isHub ? g.cash : me.balance) < 0} fill={paidIn ? Math.max(0, g.cash / paidIn) : undefined}>{isHub ? `davon deins: ${eur(me.balance)}` : `In der Kasse: ${eur(g.cash)}`}</Stand>}
+  </>
   const tabs: [string, string][] = ende
     ? [['start', 'Übersicht'], ['leute', 'Leute'], ['ende', 'Abrechnen']]
     : [['start', 'Übersicht'], ['rechnungen', 'Rechnungen'], ['leute', 'Leute'], ['ende', 'Abschluss']]
@@ -173,12 +179,11 @@ export function GroupView({ g, head, act, say, reload, reloadGroups, invite }: P
   return <>
     <main id="main" key={tab}><header className="top">{head}{tab === 'start' && hero}</header><div className="pad">{views[tab]()}</div></main>
     <nav aria-label="Bereiche" style={{ gridTemplateColumns: `repeat(${tabs.length},1fr)` }}>
-      {tabs.map(([k, v]) => <button key={k} aria-current={k === tab ? 'page' : undefined} onClick={() => setTab(k)}>{v}</button>)}</nav>
+      {tabs.map(([k, v]) => <button key={k} aria-current={k === tab ? 'page' : undefined} onClick={() => setTab(k)}><Icon name={k} />{v}</button>)}</nav>
 
     {open?.k === 'new' && <ExpenseForm g={g} onClose={close} done={finished} />}
     {open?.k === 'edit' && shown && <ExpenseForm g={g} old={shown} onClose={close} done={finished} />}
     {open?.k === 'show' && shown && <ExpenseSheet g={g} e={shown} act={act} onClose={close} reload={reload} edit={() => setOpen({ k: 'edit', id: shown.id })} />}
-    {open?.k === 'rename' && <Rename g={g} onClose={close} done={async () => { await reloadGroups(); await finished('Gespeichert') }} />}
     {open?.k === 'deposit' && <Deposit start={Math.max(5000, Math.ceil(-me.balance / 1000) * 1000)} hub={isHub} onClose={close} next={async (cents) => {
       if (!isHub) return setOpen({ k: 'pay', cents })
       await call('pay_in', { p_group: g.id, p_member: g.me, p_amount: cents })
@@ -193,14 +198,8 @@ export function GroupView({ g, head, act, say, reload, reloadGroups, invite }: P
       {(ende || g.cash >= target.balance) && <Form label={credit.length > 1 ? 'Überwiesen, weiter' : 'Überwiesen'} submit={() => paidOut(target)} />}</Sheet>}
     {open?.k === 'hub' && <AskHub g={g} onClose={close} ask={async (m) => { await act('ask_hub', { p_member: m.id }, m.id === g.me ? 'Du führst jetzt die Kasse' : `${m.name} wurde gefragt`); close() }} />}
     {open?.k === 'add' && <Names g={g} act={act} reload={reload} onClose={close} />}
-    {open?.k === 'more' && <Settings g={g} onClose={close} saved={() => finished('Gespeichert')} left={reloadGroups} />}
+    {open?.k === 'more' && <Settings g={g} onClose={close} saved={async () => { await reloadGroups(); await finished('Gespeichert') }} left={reloadGroups} />}
   </>
-}
-
-function Rename({ g, onClose, done }: { g: Group; onClose: () => void; done: () => Promise<void> }) {
-  const [t, setT] = useState(g.title)
-  return <Sheet title="Gruppe umbenennen" onClose={onClose}><Form label="Speichern" submit={async () => { await call('rename_group', { p_group: g.id, p_title: t }); await done() }}>
-    <Field label="Name der Gruppe" value={t} set={setT} maxLength={40} autoComplete="off" /></Form></Sheet>
 }
 
 function Deposit({ start, hub, onClose, next }: { start: number; hub: boolean; onClose: () => void; next: (cents: number) => Promise<void> }) {
@@ -209,7 +208,7 @@ function Deposit({ start, hub, onClose, next }: { start: number; hub: boolean; o
     const c = parseEuro(a)
     if (!(c > 0)) throw new Error('Bitte einen Betrag wie 50,00 eingeben.')
     await next(c)
-  }}><Field label="Betrag in Euro" value={a} set={setA} inputMode="decimal" autoComplete="off" /></Form></Sheet>
+  }}><Field label="Betrag in Euro" className="sum" value={a} set={setA} inputMode="decimal" autoComplete="off" /></Form></Sheet>
 }
 
 function AskHub({ g, onClose, ask }: { g: Group; onClose: () => void; ask: (m: Member) => Promise<void> }) {
@@ -230,9 +229,11 @@ function Names({ g, act, reload, onClose }: { g: Group; act: Act; reload: () => 
 }
 
 function Settings({ g, onClose, saved, left }: { g: Group; onClose: () => void; saved: () => Promise<void>; left: () => Promise<void> }) {
+  const [t, setT] = useState(g.title)
   const [a, setA] = useState(plain(g.min_payout))
   const [sure, setSure] = useState<'' | 'leave' | 'delete'>('')
   const maker = g.created_by === g.me
+  const limits = maker || g.hub === g.me
   const alone = g.members.filter((m) => m.joined).length === 1
   if (sure === 'delete') return <Sheet title="Gruppe löschen?" onClose={onClose}><Form label="Endgültig löschen" submit={async () => {
     if (!alone && hasOpen(g)) throw new Error('Es sind noch Beträge offen. Rechnet zuerst ab.')
@@ -243,12 +244,16 @@ function Settings({ g, onClose, saved, left }: { g: Group; onClose: () => void; 
   if (sure === 'leave') return <Sheet title="Gruppe verlassen?" onClose={onClose}><Form label="Verlassen" submit={async () => { await call('leave_group', { p_group: g.id }); await left() }}>
     <p>Du siehst „{g.title}“ dann nicht mehr. Dein Name bleibt in den bisherigen Einträgen stehen.</p></Form></Sheet>
   return <Sheet title="Einstellungen der Gruppe" onClose={onClose}>
-    {(maker || g.hub === g.me) && <Form label="Speichern" submit={async () => {
+    <Form label="Speichern" submit={async () => {
       const c = parseEuro(a)
-      if (!(c >= 0)) throw new Error('Bitte einen Betrag wie 5,00 eingeben.')
-      await call('set_min_payout', { p_group: g.id, p_cents: c })
+      if (limits && !(c >= 0)) throw new Error('Bitte einen Betrag wie 5,00 eingeben.')
+      if (t.trim() !== g.title) await call('rename_group', { p_group: g.id, p_title: t })
+      if (limits && c !== g.min_payout) await call('set_min_payout', { p_group: g.id, p_cents: c })
       await saved()
-    }}><Field label="Überweisen ab (Euro)" hint="Kleinere Beträge werden nicht überwiesen" value={a} set={setA} inputMode="decimal" autoComplete="off" /></Form>}
-    <div className="act">{!alone && <button className="sec" onClick={() => setSure('leave')}>Gruppe verlassen</button>}{maker && <button className="sec" onClick={() => setSure('delete')}>Gruppe löschen</button>}</div>
+    }}>
+      <Field label="Name der Gruppe" value={t} set={setT} maxLength={40} autoComplete="off" />
+      {limits && <Field label="Überweisen ab (Euro)" hint="Kleinere Beträge werden nicht überwiesen" value={a} set={setA} inputMode="decimal" autoComplete="off" />}
+    </Form>
+    <div className="act">{!alone && <button className="sec" onClick={() => setSure('leave')}>Gruppe verlassen</button>}{maker && <button className="sec danger" onClick={() => setSure('delete')}>Gruppe löschen</button>}</div>
   </Sheet>
 }

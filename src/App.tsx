@@ -4,12 +4,20 @@ import { AccountSheet, CompleteProfile, NewPassword, pending, saveProfile, SignI
 import { call, supabase } from './api'
 import { GroupView } from './Group'
 import type { Group, GroupRef, Profile } from './lib'
+import { Overview, type Jump } from './Overview'
 import { InviteSheet, NewGroupSheet } from './Sheets'
-import { Field, Form } from './ui'
+import { Field, Form, Icon, Mark } from './ui'
 
 const inviteInUrl = () => location.hash.match(/^#\/einladung\/([0-9a-f]{20,})$/)?.[1] ?? null
 const groupInUrl = () => location.hash.match(/^#\/gruppe\/([0-9a-f-]{36})$/)?.[1] ?? null
-const goTo = (id: string | null) => history.replaceState(null, '', id ? `#/gruppe/${id}` : location.pathname)
+/** Von der Startseite in eine Gruppe führt ein Schritt, den die Zurück-Taste wieder zurückgeht */
+const goTo = (id: string | null) => {
+  if (id === groupInUrl() && !inviteInUrl()) return
+  const to = id ? `#/gruppe/${id}` : location.pathname
+  if (id && !groupInUrl() && !inviteInUrl()) history.pushState('vonStart', '', to)
+  else if (!id && history.state === 'vonStart') history.back()
+  else history.replaceState(history.state, '', to)
+}
 
 export function App() {
   const [session, setSession] = useState<Session | null | undefined>()
@@ -24,7 +32,7 @@ export function App() {
     addEventListener('hashchange', hash)
     return () => { data.subscription.unsubscribe(); removeEventListener('hashchange', hash) }
   }, [])
-  if (session === undefined) return <main className="page"><header className="top"><h1>Gruppenkasse</h1></header></main>
+  if (session === undefined) return <main className="page"><header className="top"><Mark /><h1>Gruppenkasse</h1></header></main>
   if (reset) return <NewPassword done={() => setReset(false)} />
   if (!session) return <SignIn invited={!!invite} />
   return <Home key={session.user.id} email={session.user.email ?? ''} invite={invite} inviteDone={(g) => { goTo(g); setInvite(null) }} />
@@ -35,6 +43,8 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
   const [groups, setGroups] = useState<GroupRef[] | null>(null)
   const [id, setId] = useState<string | null>(groupInUrl)
   const [g, setG] = useState<Group | null>(null)
+  const [all, setAll] = useState<Group[]>([])
+  const [jump, setJump] = useState<Jump>()
   const [sheet, setSheet] = useState<'' | 'account' | 'new' | 'invite'>('')
   const [toast, setToast] = useState('')
   const [fail, setFail] = useState('')
@@ -43,10 +53,17 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
   const current = useRef<string | null>(null)
   current.current = id
 
+  // Die gewählte Gruppe soll in der Leiste sichtbar sein, auch wenn sie weiter rechts steht
+  const strip = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = strip.current?.querySelector<HTMLElement>('[aria-pressed=true]')
+    strip.current?.scrollTo({ left: el ? el.offsetLeft - 10 : 0 })
+  }, [id, g?.id])
+
   const say = useCallback((t: string) => {
     clearTimeout(timer.current)
     setToast(t)
-    timer.current = window.setTimeout(() => setToast(''), 6000)
+    timer.current = window.setTimeout(() => setToast(''), 4500)
   }, [])
 
   const loadProfile = useCallback(async () => {
@@ -58,14 +75,15 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
   const loadGroups = useCallback(async () => {
     const list = await call<GroupRef[]>('my_groups')
     setGroups(list)
-    setId((old) => (list.some((x) => x.id === old) ? old : list[0]?.id ?? null))
+    setId((old) => (list.some((x) => x.id === old) ? old : null))
   }, [])
+  /** Lädt die offene Gruppe neu, auf der Startseite alle */
   const loadGroup = useCallback(async () => {
     const want = current.current
-    if (!want) return
+    if (!want) return setAll(await Promise.all((groups ?? []).map((x) => call<Group>('group_state', { p_group: x.id }))))
     const s = await call<Group>('group_state', { p_group: want })
     if (current.current === want) setG(s)
-  }, [])
+  }, [groups])
 
   const start = useCallback(() => {
     setFail('')
@@ -78,6 +96,12 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
     if (!invite) goTo(id)
     loadGroup().catch((e) => say(e.message))
   }, [id, groups, invite, loadGroup, say])
+
+  useEffect(() => {
+    const back = () => { if (!inviteInUrl()) { setSheet(''); setJump(undefined); setId(groupInUrl()) } }
+    addEventListener('popstate', back)
+    return () => removeEventListener('popstate', back)
+  }, [])
 
   // Andere tragen gleichzeitig ein, darum regelmäßig nachsehen, solange die App offen ist
   useEffect(() => {
@@ -99,33 +123,39 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
     await loadGroup().catch(() => {})
   }, [loadGroup, say])
 
-  if (fail) return <main className="page"><header className="top"><h1>Gruppenkasse</h1></header><div className="pad"><p>{fail}</p><button className="pri" onClick={start}>Noch einmal versuchen</button></div></main>
-  if (profile === undefined || !groups) return <main className="page"><header className="top"><h1>Gruppenkasse</h1><p>Wird geladen …</p></header></main>
+  if (fail) return <main className="page"><header className="top"><Mark /><h1>Gruppenkasse</h1></header><div className="pad"><p>{fail}</p><button className="pri" onClick={start}>Noch einmal versuchen</button></div></main>
+  if (profile === undefined || !groups) return <main className="page"><header className="top"><Mark /><h1>Gruppenkasse</h1><p>Wird geladen …</p></header></main>
   if (!profile) return <CompleteProfile done={loadProfile} />
 
   const first = profile.name.split(' ')[0]
   if (invite)
     return <Join token={invite} myName={first} done={async (gid) => { if (gid) setId(gid); await loadGroups(); inviteDone(gid) }} />
 
+  const show = (to: string | null, how?: Jump) => {
+    setJump(how)
+    setG(all.find((x) => x.id === to) ?? null)
+    setId(to)
+  }
+  const states = groups.flatMap((x) => all.find((s) => s.id === x.id) ?? [])
   const head = (
-    <>
-      <div className="grps">
+    <div className="heads">
+      {groups.length > 0 && <button className="grp" aria-pressed={!id} onClick={() => show(null)}>Alle</button>}
+      <div className="grps" ref={strip}>
         {groups.map((x) => (
-          <button key={x.id} className="grp" aria-pressed={x.id === id} onClick={() => setId(x.id)}>
-            <span>{x.title}</span><small>{x.mode === 'ende' ? 'Am Ende abrechnen' : 'Mit Kasse'}</small>
-          </button>
+          <button key={x.id} className="grp" aria-pressed={x.id === id} onClick={() => x.id !== id && show(x.id)}>{x.title}</button>
         ))}
-        <button className="grp" onClick={() => setSheet('new')}><span>Neue Gruppe</span><small>anlegen</small></button>
       </div>
-      <div className="bar"><span>{first}</span><button onClick={() => setSheet('account')}>Konto</button></div>
-    </>
+      {groups.length > 0 && <button className="me" aria-label="Neue Gruppe" onClick={() => setSheet('new')}><Icon name="neu" /></button>}
+      <button className="me" aria-label="Konto" onClick={() => setSheet('account')}><Icon name="konto" /></button>
+    </div>
   )
   return (
     <>
       {id && g
-        ? <GroupView key={g.id} g={g} head={head} act={act} say={say} reload={loadGroup} reloadGroups={loadGroups} invite={() => setSheet('invite')} />
+        ? <GroupView key={g.id} g={g} jump={jump} home={() => show(null)} head={head} act={act} say={say} reload={loadGroup} reloadGroups={loadGroups} invite={() => setSheet('invite')} />
+        : !id && groups.length > 0 && states.length === groups.length ? <Overview all={states} head={<header className="top">{head}</header>} open={show} />
         : <main id="main"><header className="top">{head}</header>
-            <div className="pad">{id ? <p>Wird geladen …</p> : <>
+            <div className="pad">{id || groups.length ? <p>Wird geladen …</p> : <>
               <h2>Noch keine Gruppe</h2><p>Leg eine an und schick den anderen den Einladungslink. Wurdest du eingeladen, öffne einfach den Link, den du bekommen hast.</p>
               <button className="pri" onClick={() => setSheet('new')}>Gruppe anlegen</button></>}
             </div></main>}
@@ -160,7 +190,7 @@ function Join({ token, myName, done }: { token: string; myName: string; done: (g
   const cancel = <button type="button" className="sec" onClick={() => done(null)}>Nicht beitreten</button>
   return (
     <main className="page">
-      <header className="top"><h1>{info?.title ?? 'Einladung'}</h1><p>{info ? 'Du bist eingeladen, dieser Gruppe beizutreten.' : ''}</p></header>
+      <header className="top"><Mark /><h1>{info?.title ?? 'Einladung'}</h1><p>{info ? 'Du bist eingeladen, dieser Gruppe beizutreten.' : ''}</p></header>
       <div className="pad">
         {err && <><p>{err}</p>{cancel}</>}
         {info && <Form submit={join} label="Beitreten" more={cancel}>

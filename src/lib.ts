@@ -67,6 +67,46 @@ export function plan(g: Group) {
   return { hub, debt, credit, rest: others.filter((m) => !debt.includes(m) && !credit.includes(m)) }
 }
 
+export type Due = {
+  dir: 'owe' | 'get' | 'have'; who: string; cents: number; note: string
+  sent?: boolean // schon überwiesen, Bestätigung fehlt noch
+  draft?: boolean // noch nicht abgerechnet, der Betrag kann sich ändern
+  payable?: boolean
+}
+
+/** Wem ich in dieser Gruppe wie viel schulde und wer mir, höchstens eine Zeile pro Person */
+export function dues(g: Group): Due[] {
+  const me = g.members.find((m) => m.id === g.me)!
+  const ende = g.mode === 'ende'
+  const { hub, debt, credit } = plan(g)
+  const limit = ende ? Math.max(1, g.min_payout) : 1
+  const draft = ende && !g.hub
+  const out: Due[] = []
+
+  if (!ende && !g.hub) {
+    if (me.balance < 0) out.push({ dir: 'owe', who: 'Kasse', cents: -me.balance, note: 'noch führt sie niemand' })
+  } else if (hub.id !== me.id) {
+    // Am Ende abrechnen: Erst wenn die gemeldete Zahlung bestätigt ist, geht die nächste
+    const way = sum(g.payments.filter((p) => !p.confirmed && p.member === me.id).map((p) => p.amount))
+    const need = Math.max(0, -me.balance - way)
+    const note = ende ? '' : 'für die Kasse'
+    if (need >= limit) out.push({ dir: 'owe', who: hub.name, cents: need, draft, ...(ende && way ? { note: 'nach der Bestätigung' } : { note, payable: !draft }) })
+    if (way > 0) out.push({ dir: 'owe', who: hub.name, cents: way, note: 'wird noch bestätigt', sent: true })
+    if (ende && credit.includes(me)) out.push({ dir: 'get', who: hub.name, cents: me.balance, note: '', draft })
+  } else {
+    if (!ende && me.balance < 0) out.push({ dir: 'owe', who: 'Kasse', cents: -me.balance, note: 'dein eigener Anteil' })
+    // Gemeldete Zahlungen warten auf Bestätigung und zählen hier nicht noch einmal
+    const told = (id: string) => sum(g.payments.filter((p) => !p.confirmed && p.member === id).map((p) => p.amount))
+    out.push(...fold(debt.map((m) => ({ dir: 'get' as const, who: m.name, cents: -m.balance - told(m.id), note: ende ? '' : 'für die Kasse', draft })).filter((d) => d.cents >= limit)))
+    if (ende) out.push(...fold(credit.map((m) => ({ dir: 'owe', who: m.name, cents: m.balance, note: 'zahlst du aus', draft }))))
+  }
+  if (!ende && me.balance > 0) out.push({ dir: 'have', who: g.title, cents: me.balance, note: '' })
+  return out
+}
+/** Bei großen Gruppen eine Zeile statt zwanzig, die Namen stehen in der Gruppe */
+const fold = (d: Due[]): Due[] =>
+  d.length > 3 ? [{ ...d[0], who: `${d.length} Leute`, cents: sum(d.map((x) => x.cents)), note: d.every((x) => x.note === d[0].note) ? d[0].note : '' }] : d
+
 /** Entspricht private.has_open() in der Datenbank */
 export const hasOpen = (g: Group) =>
   g.payments.some((p) => !p.confirmed) || g.members.some((m) => m.id !== g.hub && Math.abs(m.balance) >= Math.max(1, g.min_payout))
