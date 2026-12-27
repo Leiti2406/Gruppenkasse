@@ -60,10 +60,11 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
     strip.current?.scrollTo({ left: el ? el.offsetLeft - 10 : 0 })
   }, [id, g?.id])
 
-  const say = useCallback((t: string) => {
+  /** Meldungen gehen von selbst, Fehler bleiben, bis man sie bestätigt */
+  const say = useCallback((t: string, stay = false) => {
     clearTimeout(timer.current)
     setToast(t)
-    timer.current = window.setTimeout(() => setToast(''), 4500)
+    if (!stay) timer.current = window.setTimeout(() => setToast(''), 4500)
   }, [])
 
   const loadProfile = useCallback(async () => {
@@ -94,7 +95,7 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
     setG((old) => (old?.id === id ? old : null))
     if (!groups) return
     if (!invite) goTo(id)
-    loadGroup().catch((e) => say(e.message))
+    loadGroup().catch((e) => say(e.message, true))
   }, [id, groups, invite, loadGroup, say])
 
   useEffect(() => {
@@ -118,7 +119,7 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
     try {
       await call(fn, { p_group: current.current, ...args })
       say(done)
-    } catch (e) { say((e as Error).message) }
+    } catch (e) { say((e as Error).message, true) }
     busy.current = false
     await loadGroup().catch(() => {})
   }, [loadGroup, say])
