@@ -8,27 +8,88 @@ export const Amt = ({ c }: { c: number }) => <span className={'amt' + (c < 0 ? '
 
 export const Av = ({ name }: { name: string }) => <i className="av" aria-hidden="true">{name.match(/^\d+/)?.[0] ?? [...name][0]?.toUpperCase()}</i>
 
+type Fields = Map<Element, string | boolean>
+/** Was gerade in einem Blatt steht. Passwörter zählen nicht, die tippt man ohnehin neu. */
+const filled = (box: HTMLElement): Fields => new Map([...box.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input:not([type=file], [autocomplete*=password]), select')]
+  .map((f) => [f, f.type === 'checkbox' || f.type === 'radio' ? (f as HTMLInputElement).checked : f.value]))
+
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
-  // Nach der ersten Eingabe schließt ein Tippen daneben nicht mehr, sonst ist alles weg
-  const typed = useRef(false)
+  const before = useRef<Fields>(new Map())
+  const [ask, setAsk] = useState(false)
+  // Schließen fragt nur nach, wenn sonst Eingaben verloren gehen
+  const leave = () => {
+    const box = ref.current!
+    const changed = [...filled(box)].some(([f, v]) => v !== (before.current.get(f) ?? '')) || box.querySelector('[data-unsaved]')
+    if (changed) setAsk(true)
+    else box.close()
+  }
+  const leaving = useRef(leave)
+  leaving.current = leave
   useEffect(() => {
-    ref.current?.showModal()
-    ref.current?.querySelector<HTMLElement>('[data-first]')?.focus()
+    const box = ref.current!
+    box.showModal()
+    before.current = filled(box)
+    box.querySelector<HTMLElement>('[data-first]')?.focus()
+
+    // Nach unten wischen schließt das Blatt, solange es ganz oben steht
+    let from: Touch | null = null, by = 0
+    const down = (e: TouchEvent) => {
+      from = e.touches.length === 1 && box.scrollTop <= 0 && (e.target as Element).closest('dialog') === box ? e.touches[0] : null
+      by = 0
+    }
+    const move = (e: TouchEvent) => {
+      if (!from) return
+      const t = e.touches[0], y = t.clientY - from.clientY
+      if (!by && (y < 8 || Math.abs(t.clientX - from.clientX) > y)) { if (Math.abs(y) > 8 || Math.abs(t.clientX - from.clientX) > 8) from = null; return }
+      e.preventDefault()
+      by = Math.max(1, y)
+      box.style.transform = `translateY(${by}px)`
+    }
+    const up = (e: TouchEvent) => {
+      const far = by > 110 && e.type === 'touchend'
+      from = null; by = 0
+      box.style.transform = ''
+      if (far) leaving.current()
+    }
+    box.addEventListener('touchstart', down, { passive: true })
+    box.addEventListener('touchmove', move, { passive: false })
+    box.addEventListener('touchend', up)
+    box.addEventListener('touchcancel', up)
+    return () => {
+      box.removeEventListener('touchstart', down)
+      box.removeEventListener('touchmove', move)
+      box.removeEventListener('touchend', up)
+      box.removeEventListener('touchcancel', up)
+    }
   }, [])
   return (
-    <dialog ref={ref} aria-label={title} onClose={onClose} onInput={() => { typed.current = true }}
-      onClick={(e) => e.target === ref.current && e.detail > 0 && !typed.current && ref.current.close()}>
+    <dialog ref={ref} aria-label={title} onClose={(e) => e.target === ref.current && onClose()}
+      onCancel={(e) => { if (e.target === ref.current) { e.preventDefault(); leave() } }}
+      onClick={(e) => e.target === ref.current && e.detail > 0 && leave()}>
       <div className="sheet">
-        <div className="bar"><h2>{title}</h2><button type="button" className="x" aria-label="Schließen" onClick={() => ref.current?.close()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+        <div className="bar"><button type="button" className="x" aria-label="Schließen" onClick={leave}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button><h2>{title}</h2></div>
         {children}
       </div>
+      {ask && <Ask title="Eingaben verwerfen?" yes="Verwerfen" no="Weiter bearbeiten" onYes={() => ref.current?.close()} onNo={() => setAsk(false)} />}
+    </dialog>
+  )
+}
+
+/** Kurze Rückfrage, bevor etwas verloren geht */
+export function Ask({ title, text, yes, no = 'Abbrechen', onYes, onNo }: { title: string; text?: string; yes: string; no?: string; onYes: () => void; onNo: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => ref.current?.showModal(), [])
+  return (
+    <dialog ref={ref} className="ask" aria-label={title} onCancel={(e) => { e.preventDefault(); onNo() }} onClick={(e) => e.target === ref.current && e.detail > 0 && onNo()}>
+      <p><b>{title}</b></p>{text && <p>{text}</p>}
+      <div className="act"><button type="button" className="del" onClick={onYes}>{yes}</button><button type="button" className="sec" autoFocus onClick={onNo}>{no}</button></div>
     </dialog>
   )
 }
 
 /** Formular, das Fehler anzeigt und doppeltes Abschicken verhindert */
-export function Form({ submit, label, children, more }: { submit: () => Promise<unknown>; label: string; children?: ReactNode; more?: ReactNode }) {
+export function Form({ submit, label, children, more, danger }: { submit: () => Promise<unknown>; label: string; danger?: boolean; children?: ReactNode; more?: ReactNode }) {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const alive = useRef(true)
@@ -45,7 +106,7 @@ export function Form({ submit, label, children, more }: { submit: () => Promise<
     <form onSubmit={go} noValidate>
       {children}
       <p className="err" role="alert">{err}</p>
-      <div className="act"><button className="pri" disabled={busy}>{busy ? 'Moment …' : label}</button>{more}</div>
+      <div className="act"><button className={danger ? 'del' : 'pri'} disabled={busy} aria-busy={busy}>{busy ? 'Moment …' : label}</button>{more}</div>
     </form>
   )
 }
@@ -146,7 +207,7 @@ export function Stand({ label, cents, owes, fill, children }: { label: string; c
   return (
     <div className={'stand' + (owes ? ' owes' : '')}>
       <p>{label}</p>
-      <strong style={{ fontSize: Math.min(56, 520 / text.length) }}>{text}</strong>
+      <strong style={{ fontSize: `min(3.3rem, ${133 / text.length}cqi)` }}>{text}</strong>
       <p>{children}</p>
       {fill !== undefined && <div className="level" aria-hidden="true"><i style={{ width: `${Math.min(1, fill) * 100}%` }} /></div>}
     </div>
@@ -162,11 +223,16 @@ export const Mark = () => (
 )
 
 const ICONS: Record<string, string> = {
-  start: 'M4 11 12 4l8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM10 20v-6h4v6',
-  rechnungen: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9.5 8h5M9.5 12h5',
-  leute: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.5 2.7-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.200M18 14.5c2.200.8 3.5 2.800 3.5 5.5',
   neu: 'M12 5v14M5 12h14',
   konto: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 18.5c1-2 3.2-3 6-3s5 1 6 3',
-  ende: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.3l2.800 2.7L16 9.5',
 }
 export const Icon = ({ name }: { name: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>
+
+/** Gefüllte Zeichen der Bereiche: Fläche und die Linie darin */
+const TABS: Record<string, [string, string]> = {
+  start: ['M4 11 12 4l8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z', 'M10 21v-6h4v6'],
+  rechnungen: ['M6 3h12v18l-3-2-3 2-3-2-3 2z', 'M9.5 8h5M9.5 12h5'],
+  leute: ['M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.5 2.7-6 6.5-6s6.5 2.500 6.500 6zM16.500 4.500a3.300 3.300 0 0 1 0 6.200zM18.500 14.700c1.900.8 3 2.700 3 5.300h-2c0-2-.2-3.700-1-5.300z', ''],
+  ende: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M8 12.300l2.800 2.700L16 9.500'],
+}
+export const TabIcon = ({ name }: { name: string }) => <svg viewBox="0 0 24 24" aria-hidden="true">{TABS[name].map((d) => d && <path key={d} d={d} />)}</svg>

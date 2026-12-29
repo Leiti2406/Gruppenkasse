@@ -113,7 +113,7 @@ export function AccountSheet({ email, profile, onClose, saved, groups }: { email
   return (
     <Sheet title={del ? 'Konto löschen' : 'Dein Konto'} onClose={onClose}>
       {del
-        ? <Form key="d" label="Konto endgültig löschen" submit={remove} more={<button type="button" className="sec" onClick={() => setDel(false)}>Zurück</button>}>
+        ? <Form key="d" danger label="Konto endgültig löschen" submit={remove} more={<button type="button" className="sec" onClick={() => setDel(false)}>Zurück</button>}>
             <p>E-Mail, IBAN und PayPal-Name werden gelöscht. In Gruppen mit anderen bleiben dein Name und deine Einträge stehen, damit deren Abrechnung stimmt. Gruppen, in denen nur du bist, werden ganz gelöscht. Das lässt sich nicht rückgängig machen.</p>{password}
           </Form>
         : <><p className="mail">{email}</p><ProfileFields v={p} set={setP} />

@@ -38,7 +38,7 @@ export function handleBack() {
   if (Capacitor.getPlatform() !== 'android') return
   App.addListener('backButton', ({ canGoBack }) => {
     const sheet = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].pop()
-    if (sheet) sheet.close()
+    if (sheet) { if (sheet.dispatchEvent(new Event('cancel', { cancelable: true }))) sheet.close() } // fragt bei ungespeicherten Eingaben nach
     else if (canGoBack) history.back()
     else App.minimizeApp()
   })

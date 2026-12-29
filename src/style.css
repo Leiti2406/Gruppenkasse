@@ -12,41 +12,53 @@
   --on-main: light-dark(#fff, #04231a);
   --tint: light-dark(#e4f3ec, #12352a);
   --red: light-dark(#c4291c, #ff8a7d);
+  --rose: light-dark(#fbe9e7, #3a1c19);
+  --glass: color-mix(in srgb, var(--card) 80%, transparent);
+  --low: calc(10px + env(safe-area-inset-bottom) * .7);
 }
+@media (prefers-contrast: more) {
+  :root { --mut: light-dark(#3d4148, #d0d2d8); --line: light-dark(#8b9099, #77797f); --edge: light-dark(#5f646d, #a3a5ad); --main: light-dark(#075c38, #6fe3b0); --red: light-dark(#98180d, #ffb3aa) }
+}
+@media (prefers-reduced-transparency: reduce) { :root { --glass: var(--card) } }
 
-* { box-sizing: border-box; min-width: 0 }
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent }
+/* 1rem sind 17 Punkt. Auf iPhone und iPad gilt die Textgröße aus den Einstellungen, sonst die des Browsers. */
+html { font-size: 106.25% }
+@supports (-webkit-touch-callout: none) { html { font: -apple-system-body } }
 html, body { height: 100% }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.4 -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif; display: flex; justify-content: center; -webkit-text-size-adjust: 100% }
-#app { width: 100%; max-width: 460px; height: 100%; background: var(--bg); display: flex; flex-direction: column; overflow: hidden; position: relative }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.4 -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif; display: flex; justify-content: center; -webkit-text-size-adjust: 100% }
+#app { width: 100%; max-width: 460px; height: 100%; background: var(--bg); display: flex; flex-direction: column; overflow: hidden; position: relative; container-type: inline-size }
 #main, .page { flex: 1; overflow-y: auto }
 h1, h2 { line-height: 1.2; letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere }
-h2 { font-size: 20px; margin: 30px 0 10px }
+h2 { font-size: 1.176rem; margin: 30px 0 10px }
 h2:first-child { margin-top: 0 }
 .pad { padding: 16px 16px 32px }
 
 /* Bedienelemente */
 button, input, select { font: inherit; color: inherit }
-button, .btn { min-height: 48px; border: 0; background: none; border-radius: 12px; padding: 10px 16px; cursor: pointer }
+button, .btn { min-height: 48px; border: 0; background: none; border-radius: 28px; padding: 10px 16px; cursor: pointer }
 button:disabled { opacity: .6; cursor: default }
 :focus-visible { outline: 3px solid var(--main); outline-offset: 2px }
 .pri { background: var(--main); color: var(--on-main); font-weight: 600; width: 100%; min-height: 52px }
 .sec { background: var(--fill); font-weight: 500; width: 100% }
 .danger { color: var(--red); background: none }
-.pri:active, .sec:active { opacity: .75 }
+.del { background: var(--rose); color: var(--red); font-weight: 600; width: 100%; min-height: 52px }
+button:not(.row):active, .btn:active, .scan:active { opacity: .55 }
+[aria-busy=true]::before { content: ""; display: inline-block; width: 1em; height: 1em; margin-right: 8px; vertical-align: -.14em; border: 2px solid; border-right-color: transparent; border-radius: 50%; animation: turn .8s linear infinite }
 .btn { display: flex; align-items: center; justify-content: center; color: inherit; text-decoration: none }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
-.two > button { min-height: 52px; padding-inline: 4px; font-size: 16px }
+.two > button { min-height: 52px; padding-inline: 4px; font-size: .941rem }
 .act { display: grid; gap: 10px; margin-top: 12px }
 .pad > .pri + .sec { margin-top: 10px }
 .btns { display: flex; gap: 8px; flex: none }
 .bar { display: flex; gap: 8px; align-items: center; justify-content: space-between }
 .lk { display: flex; gap: 18px; flex: none }
-.lk button, .ren, .me { padding: 10px 0; color: var(--main) }
+.lk button, .ren, .me { min-width: 44px; padding: 10px 0; color: var(--main) }
 
 /* Kopf */
 .top { padding: calc(10px + env(safe-area-inset-top)) 16px 0 }
 .page .top { padding-top: calc(48px + env(safe-area-inset-top)) }
-.page .top h1 { margin: 20px 0 6px; font-size: 34px }
+.page .top h1 { margin: 20px 0 6px; font-size: 2rem }
 .page .top p { margin: 0; color: var(--mut); max-width: 36ch }
 .page .pad { padding-top: 28px }
 .mark { display: block; width: 60px }
@@ -54,12 +66,12 @@ button:disabled { opacity: .6; cursor: default }
 .heads { display: flex; gap: 4px; align-items: center }
 .me + .me { margin-left: 6px }
 .grps { position: relative; flex: 1; display: flex; gap: 4px; overflow-x: auto; margin: -4px 0; padding: 4px 20px 4px 10px; scrollbar-width: none; mask-image: linear-gradient(90deg, #0000, #000 10px calc(100% - 24px), #0000) }
-.grp { flex: 0 0 auto; max-width: 200px; min-height: 44px; padding: 8px 14px; border-radius: 22px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.grp { flex: 0 0 auto; max-width: 14rem; min-height: 44px; padding: 8px 14px; border-radius: 22px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .grp[aria-pressed=true] { background: var(--card); color: var(--ink); font-weight: 600 }
 .me { flex: none; margin-right: -10px; width: 44px; padding: 0; display: grid; place-items: center }
 
 /* Der eigene Stand */
-.cap { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 6px; font-size: 15px; color: var(--mut) }
+.cap { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 6px; font-size: .882rem; color: var(--mut) }
 .cap p { margin: 0 }
 .stand { text-align: center; padding: 22px 0 14px }
 .stand p { margin: 0; color: var(--mut) }
@@ -71,82 +83,98 @@ button:disabled { opacity: .6; cursor: default }
 /* Listen: aufeinanderfolgende Zeilen bilden eine Karte */
 .row { position: relative; display: flex; justify-content: space-between; gap: 12px; align-items: center; background: var(--card); padding: 12px 16px; min-height: 52px; width: 100%; text-align: left; border-radius: 0; overflow-wrap: anywhere }
 .row + .row::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: 1px solid var(--line) }
-.row:not(.row + .row) { border-top-left-radius: 14px; border-top-right-radius: 14px }
-.row:not(:has(+ .row)) { border-bottom-left-radius: 14px; border-bottom-right-radius: 14px }
+.row:not(.row + .row) { border-top-left-radius: 20px; border-top-right-radius: 20px }
+.row:not(:has(+ .row)) { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px }
+button.row:active { background: var(--fill) }
+/* Der Winkel zeigt, dass die Zeile weiterführt */
+button.row::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 3px 0 -2px; border: solid var(--edge); border-width: 2px 2px 0 0; rotate: 45deg }
 .row:focus-visible { outline-offset: -3px }
-.row small { display: block; hyphens: auto; color: var(--mut); font-size: 15px; line-height: 1.35 }
+.row small { display: block; hyphens: auto; color: var(--mut); font-size: .882rem; line-height: 1.35 }
 .row small.d { color: var(--ink) }
 .row b, .amt { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums }
 .row > b, .row > .amt, .ren { flex: none }
 .row + .act { margin-top: 24px }
-.row .sec { width: auto; flex: none; min-height: 44px; padding: 8px 14px; font-size: 16px }
+.row .sec { width: auto; flex: none; min-height: 44px; padding: 8px 14px; font-size: .941rem }
 .neg, .row b.neg { color: var(--red) }
 /* Anfangsbuchstabe, damit man Leute beim Überfliegen findet */
-.av { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--fill); color: var(--mut); font-style: normal; font-weight: 600; font-size: 16px }
-.av + span { flex: 1 }
-.row:has(.av) + .row:has(.av)::before { left: 66px }
-.price { font-size: 34px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; margin: 10px 0 0; font-variant-numeric: tabular-nums }
+.av { flex: none; display: grid; place-items: center; width: 2.24rem; height: 2.24rem; border-radius: 50%; background: var(--fill); color: var(--mut); font-style: normal; font-weight: 600; font-size: .941rem }
+.av + span, button.row > span:first-child { flex: 1 }
+.row:has(.av) + .row:has(.av)::before { left: calc(28px + 2.24rem) }
+.price { font-size: 2rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; margin: 10px 0 0; font-variant-numeric: tabular-nums }
 .price + .note { margin-top: 6px }
 .gone { color: var(--mut) }
 .gone b { text-decoration: line-through }
 
-.note { background: var(--card); border-radius: 14px; padding: 14px 16px; margin: 14px 0 }
+.note { background: var(--card); border-radius: 20px; padding: 14px 16px; margin: 14px 0 }
 .note p { margin: 6px 0 0 }
-p.note:not(.link) { background: none; padding: 0; color: var(--mut); font-size: 15px }
-.link { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: all; font-size: 15px }
+p.note:not(.link) { background: none; padding: 0; color: var(--mut); font-size: .882rem }
+.link { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: all; font-size: .882rem }
 .err { color: var(--red); font-weight: 500; margin: 8px 0 }
 .err:empty { margin: 20px 0 0 }
 
 /* Startseite */
-.home h2 { font-size: 24px }
+.home h2 { font-size: 1.294rem }
 .sumup { display: flex; justify-content: space-between; gap: 12px; align-items: baseline }
-.sumup span + span { flex: none; font-size: 17px; font-weight: 500; letter-spacing: 0; color: var(--mut); font-variant-numeric: tabular-nums }
-.due { padding-block: 14px; font-size: 19px; font-weight: 500 }
+.sumup span + span { flex: none; font-size: 1rem; font-weight: 500; letter-spacing: 0; color: var(--mut); font-variant-numeric: tabular-nums }
+.due { padding-block: 14px; font-size: 1rem; font-weight: 500 }
 .due small { font-weight: 400 }
 .due .tap { color: var(--main) }
-.due b { font-size: 24px; font-weight: 700; letter-spacing: -.02em }
+.due b { font-size: 1.294rem; font-weight: 700; letter-spacing: -.02em }
 
-/* Fester Knopf unten, mit dem Daumen erreichbar */
-.foot { padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--card) }
+/* Knopf und Bereiche schweben über dem Inhalt, der darunter weiterläuft */
+.foot { position: absolute; inset: auto 0 0; padding: 28px 16px var(--low); background: linear-gradient(#0000, var(--bg) 45%); pointer-events: none }
+.foot button { pointer-events: auto }
+#main:has(+ :is(.foot, nav)) { padding-bottom: calc(4.6rem + var(--low)); scroll-padding-bottom: calc(5rem + var(--low)) }
 .go { flex: none; font-style: normal; font-weight: 500; color: var(--main) }
 
 /* Bereiche */
-nav { display: grid; background: var(--card); border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)) }
-nav button { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; font-size: 13px; color: var(--mut) }
+nav { position: absolute; inset: auto 16px var(--low); display: grid; padding: 4px; border-radius: 36px; background: var(--glass); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); box-shadow: 0 0 0 1px var(--line), 0 6px 24px #0002; z-index: 1 }
+nav button { position: relative; display: grid; justify-items: center; gap: 1px; padding: 6px 0; border-radius: 32px; font-size: max(11px, min(.765rem, 3.4vw, 16px)); line-height: 1.3; color: var(--mut) }
 nav svg, .x svg, .me svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
-nav [aria-current=page] { color: var(--main); font-weight: 600 }
+nav svg path { fill: currentColor }
+nav svg path + path { fill: none; stroke: var(--card) }
+nav [aria-current=page] { color: var(--main); font-weight: 600; background: var(--tint) }
+.badge { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; padding: 0 5px; border-radius: 9px; background: #c4291c; color: #fff; font: 600 12px/18px -apple-system, system-ui, sans-serif }
 
 /* Blätter */
-dialog { border: 0; padding: 14px 16px calc(20px + env(safe-area-inset-bottom)); margin: auto auto 0; width: 100%; max-width: 460px; max-height: 92%; border-radius: 20px 20px 0 0; background: light-dark(#f3f4f6, #101012); color: var(--ink); overflow-y: auto }
+dialog { border: 0; padding: 14px 16px calc(20px + env(safe-area-inset-bottom)); margin: auto auto 0; width: 100%; max-width: 460px; max-height: 92%; border-radius: 28px 28px 0 0; overscroll-behavior: contain; background: light-dark(#f3f4f6, #101012); color: var(--ink); overflow-y: auto }
 dialog::backdrop { background: #0006 }
-.sheet .bar h2 { margin: 0; font-size: 24px }
-.x { flex: none; width: 48px; padding: 0; margin-right: -10px; display: grid; place-items: center; color: var(--mut) }
+dialog[open] { animation: rise .28s cubic-bezier(.2, .8, .2, 1) }
+@keyframes rise { from { transform: translateY(100%) } }
+@keyframes turn { to { rotate: 1turn } }
+.ask { background: var(--card); padding-top: 24px; margin-bottom: 0 }
+.ask p { margin: 0 0 6px; text-align: center }
+.ask p + p { color: var(--mut); font-size: .882rem }
+.ask .act { margin-top: 18px }
+.sheet > .bar { display: grid; grid-template-columns: 44px 1fr 44px; margin-bottom: 18px }
+.sheet > .bar h2 { margin: 0; font-size: 1rem; text-align: center }
+.x { width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; background: var(--fill) }
 
 /* Formulare */
 label.f { display: block; font-weight: 500; margin: 16px 0 }
-label.f small { display: block; font-weight: 400; color: var(--mut); font-size: 15px }
+label.f small { display: block; font-weight: 400; color: var(--mut); font-size: .882rem }
 label.f input, label.f select { display: block; width: 100%; min-height: 50px; margin-top: 6px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); font-weight: 400 }
 label.f select { appearance: none; padding-right: 40px; background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%238b9099' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 1.5 5.5 5.5 5.5-5.5'/%3E%3C/svg%3E") no-repeat right 14px center }
-label.f input.sum { min-height: 64px; font-size: 32px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums }
+label.f input.sum { min-height: 64px; font-size: 1.882rem; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums }
 label.f ::placeholder { color: var(--mut); opacity: .85 }
 .kind { border: 0; padding: 0; margin: 16px 0 }
 .kind legend { font-weight: 500; padding: 0; margin-bottom: 6px }
 .kind label { position: relative; display: block; margin-bottom: 8px }
 .kind input, .chips input, .scan input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer }
-.kind span { display: block; background: var(--card); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; font-size: 16px; color: var(--mut) }
-.kind b { display: block; font-size: 17px; font-weight: 600; color: var(--ink) }
+.kind span { display: block; background: var(--card); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; font-size: .941rem; color: var(--mut) }
+.kind b { display: block; font-size: 1rem; font-weight: 600; color: var(--ink) }
 .kind :checked + span { border-color: var(--main); box-shadow: inset 0 0 0 1px var(--main); background: var(--tint); color: var(--ink) }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 }
 .chips label { position: relative }
 .chips span { display: block; padding: 9px 15px; border-radius: 22px; background: var(--card); border: 1px solid var(--edge); min-height: 44px }
 .chips :checked + span { background: var(--main); color: var(--on-main); border-color: var(--main) }
 .scan { position: relative; display: block; margin: 12px 0 }
-.scan span { display: block; text-align: center; font-weight: 500; padding: 13px; border-radius: 12px; background: var(--tint); color: var(--main) }
+.scan span { display: block; text-align: center; font-weight: 500; padding: 13px; border-radius: 28px; background: var(--tint); color: var(--main) }
 :is(.kind, .chips, .scan) :focus-visible + span { outline: 3px solid var(--main); outline-offset: 2px }
 
 .pw { position: relative; margin: 16px 0 }
 .pw label.f { margin: 0 }
-.pw input { padding-right: 104px }
+.pw input { padding-right: 6.2rem }
 .pw button { position: absolute; right: 1px; bottom: 1px; color: var(--main) }
 
 /* Bezahlen */
@@ -155,12 +183,24 @@ label.f ::placeholder { color: var(--mut); opacity: .85 }
 .to { text-align: center; margin: 0 0 12px; overflow-wrap: anywhere }
 .iban { font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap }
 
-#toast { position: absolute; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 92%; background: var(--ink); color: var(--bg); border-radius: 14px; padding: 6px 6px 6px 16px; display: flex; align-items: center; gap: 6px; line-height: 1.3; z-index: 5 }
+#toast { position: absolute; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 92%; background: var(--ink); color: var(--bg); border-radius: 28px; padding: 6px 6px 6px 20px; display: flex; align-items: center; gap: 6px; line-height: 1.3; z-index: 5 }
 #toast button { flex: none; font-weight: 600 }
 #toast :focus-visible { outline-color: var(--bg) }
+
+/* Sehr große Schrift: untereinander statt gequetscht */
+@container (width < 16rem) {
+  .row, .cap, .sumup, .sheet form .bar { flex-wrap: wrap }
+  .row { gap: 4px 12px }
+  button.row { padding-right: 36px }
+  button.row::after { position: absolute; right: 16px; top: calc(50% - 4px) }
+  .av + span { flex: 1 1 60% }
+  .two { grid-template-columns: 1fr }
+  .btns { flex-wrap: wrap; flex: 0 1 auto }
+}
+@media (prefers-reduced-motion: reduce) { dialog[open] { animation: none } [aria-busy=true]::before { animation-duration: 3s } }
 
 @media (min-width: 900px) {
   body { background: light-dark(#e3e5e9, #18181a) }
   #app { height: min(860px, 94%); align-self: center; border-radius: 24px }
-  dialog { margin: auto; border-radius: 20px }
+  dialog { margin: auto; border-radius: 28px }
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { call, removePhotos, uploadPhoto } from './api'
 import { eur, inviteToken, parseEuro, plain, shrink, type Expense, type Group } from './lib'
 import { canShare, share, webUrl } from './native'
-import { Av, Copy, Field, Form, Photo, Sheet } from './ui'
+import { Ask, Av, Copy, Field, Form, Photo, Sheet } from './ui'
 
 export type Act = (fn: string, args: object, done: string) => Promise<void>
 
@@ -47,6 +47,7 @@ export function JoinSheet({ onClose, join }: { onClose: () => void; join: (token
 
 export function InviteSheet({ g, act, onClose }: { g: Group; act: Act; onClose: () => void }) {
   const url = `${webUrl}#/einladung/${g.invite_token}`
+  const [sure, setSure] = useState(false)
   const send = () => share(g.title, `Komm in die Gruppe „${g.title}“ in der Gruppenkasse:`, url)
   return (
     <Sheet title="Leute einladen" onClose={onClose}>
@@ -55,9 +56,11 @@ export function InviteSheet({ g, act, onClose }: { g: Group; act: Act; onClose: 
       <div className="act">
         {canShare && <button className="pri" onClick={send}>Link teilen</button>}
         <Copy text={url} main={!canShare}>Link kopieren</Copy>
-        {g.created_by === g.me && <button className="sec" onClick={() => act('reset_invite', {}, 'Neuer Link erstellt, der alte gilt nicht mehr')}>Neuen Link erstellen</button>}
+        {g.created_by === g.me && <button className="sec" onClick={() => setSure(true)}>Neuen Link erstellen</button>}
       </div>
       <p className="note">Jeder mit diesem Link kann beitreten und sieht die Einträge der Gruppe.{g.created_by === g.me && ' Ein neuer Link macht den alten ungültig.'}</p>
+      {sure && <Ask title="Neuen Link erstellen?" text="Der bisherige Link gilt dann nicht mehr." yes="Neuen Link erstellen" onNo={() => setSure(false)}
+        onYes={() => { setSure(false); act('reset_invite', {}, 'Neuer Link erstellt, der alte gilt nicht mehr') }} />}
     </Sheet>
   )
 }
@@ -102,7 +105,7 @@ export function ExpenseForm({ g, old, onClose, done }: { g: Group; old?: Expense
         <Field label="Betrag in Euro" className="sum" data-first={old ? undefined : true} value={amount} set={setAmount} inputMode="decimal" autoComplete="off" placeholder="0,00" />
         <Field label="Was ist es?" value={title} set={setTitle} maxLength={40} autoComplete="off" placeholder={g.mode === 'ende' ? 'z. B. Salat und Brot' : 'z. B. Abendessen'} />
         <Field label="Beschreibung (freiwillig)" value={descr} set={setDescr} maxLength={120} autoComplete="off" placeholder="z. B. Pizza für alle, inkl. Trinkgeld" />
-        {preview ? <img className="foto" src={preview} alt="Foto der Rechnung" /> : old?.photo && <Photo path={old.photo} />}
+        {preview ? <img className="foto" data-unsaved src={preview} alt="Foto der Rechnung" /> : old?.photo && <Photo path={old.photo} />}
         <PickPhoto label={photo || old?.photo ? 'Anderes Foto nehmen' : 'Rechnung fotografieren'} pick={pick} />
         {photoErr && <p className="err" role="alert">{photoErr}</p>}
         <label className="f">Wer hat bezahlt?
