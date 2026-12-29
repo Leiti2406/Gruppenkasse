@@ -47,6 +47,7 @@ jobs:
 
   iphone:
     runs-on: xcode-27
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -54,26 +55,35 @@ jobs:
       - run: npm ci && npm run app
       - name: Für den Simulator bauen
         run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build-ios CODE_SIGNING_ALLOWED=NO build -quiet
+      # Der Rechner hat wenig Speicher. Hängt ein Befehl, bricht perl ihn ab, damit das Protokoll erhalten bleibt.
       - name: Simulator hochfahren
-        timeout-minutes: 10
         run: |
+          echo 'frist() { perl -e "alarm shift; exec @ARGV" "$@"; }' > frist.sh
+          killall -q SWBBuildService XCBBuildService || true
           id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name == "iPhone 17")][0].udid')
           echo "id=$id" >> "$GITHUB_ENV"
-          xcrun simctl boot "$id"
-          xcrun simctl bootstatus "$id" > /dev/null
-      - name: App auf dem iPhone starten
-        timeout-minutes: 8
+          . ./frist.sh
+          frist 120 xcrun simctl boot "$id"
+          frist 480 xcrun simctl bootstatus "$id" > /dev/null
+          uptime; sysctl vm.swapusage
+      - name: Zum Vergleich die Einstellungen von Apple starten
+        run: . ./frist.sh; time frist 240 xcrun simctl launch "$id" com.apple.Preferences; uptime
+      - name: App installieren
+        run: . ./frist.sh; time frist 240 xcrun simctl install "$id" build-ios/Build/Products/Debug-iphonesimulator/App.app
+      - name: App starten
+        run: . ./frist.sh; time frist 300 xcrun simctl launch "$id" io.github.leiti2406.gruppenkasse
+      - name: Bild machen und prüfen, dass die App noch läuft
         run: |
-          xcrun simctl install "$id" build-ios/Build/Products/Debug-iphonesimulator/App.app
-          echo installiert
-          xcrun simctl launch "$id" io.github.leiti2406.gruppenkasse
+          . ./frist.sh
           sleep 25
-          xcrun simctl io "$id" screenshot bild-iphone.png
-          xcrun simctl spawn "$id" launchctl list | grep io.github.leiti2406.gruppenkasse
-      - name: Meldungen der App
+          frist 180 xcrun simctl io "$id" screenshot bild-iphone.png
+          pgrep -fl 'App.app/App'
+      - name: Auslastung und Meldungen
         if: failure()
-        timeout-minutes: 2
-        run: xcrun simctl spawn "$id" log show --last 8m --style compact --predicate 'process == "App"' | tail -80
+        run: |
+          . ./frist.sh
+          uptime; sysctl vm.swapusage; ps -Ao pcpu,rss,comm -r | head -15
+          ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: bild-iphone, path: bild-iphone.png, if-no-files-found: ignore }
