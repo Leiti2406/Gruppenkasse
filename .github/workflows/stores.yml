@@ -54,15 +54,26 @@ jobs:
       - run: npm ci && npm run app
       - name: Für den Simulator bauen
         run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build-ios CODE_SIGNING_ALLOWED=NO build -quiet
-      - name: Auf einem iPhone starten
+      - name: Simulator hochfahren
+        timeout-minutes: 10
         run: |
           id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name == "iPhone 17")][0].udid')
-          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id"
+          echo "id=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" > /dev/null
+      - name: App auf dem iPhone starten
+        timeout-minutes: 8
+        run: |
           xcrun simctl install "$id" build-ios/Build/Products/Debug-iphonesimulator/App.app
+          echo installiert
           xcrun simctl launch "$id" io.github.leiti2406.gruppenkasse
           sleep 25
           xcrun simctl io "$id" screenshot bild-iphone.png
           xcrun simctl spawn "$id" launchctl list | grep io.github.leiti2406.gruppenkasse
+      - name: Meldungen der App
+        if: failure()
+        timeout-minutes: 2
+        run: xcrun simctl spawn "$id" log show --last 8m --style compact --predicate 'process == "App"' | tail -80
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: bild-iphone, path: bild-iphone.png, if-no-files-found: ignore }
