@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dues, epcText, eur, parseEuro, paypalUrl, plan, validIban, type Group } from '../src/lib'
+import { dues, epcText, eur, inviteToken, parseEuro, paypalUrl, plan, validIban, type Group } from '../src/lib'
 
 test('Beträge lesen und anzeigen', () => {
   expect(['84,50', '84.5', '1.234,50', '1.234', '12 €', '0,07'].map(parseEuro)).toEqual([8450, 8450, 123450, 123400, 1200, 7])
@@ -52,4 +52,10 @@ test('Startseite: wem ich wie viel schulde', () => {
   expect(show(kasse)).toEqual([['owe', 'b', 120, false, true, false]])
   expect(show({ ...kasse, hub: null })).toEqual([['owe', 'Kasse', 120, false, false, false]])
   expect(show({ ...kasse, me: 'b' })).toEqual([['have', 'G', 900, false, false, false]])
+})
+
+test('Einladungslink aus eingefügtem Text lesen', () => {
+  const token = 'a1'.repeat(32)
+  expect(inviteToken(`Komm in die Gruppe: https://example.org/Gruppenkasse/#/einladung/${token} bis dann`)).toBe(token)
+  for (const bad of ['', token, 'https://example.org/#/gruppe/abc']) expect(inviteToken(bad)).toBeNull()
 })

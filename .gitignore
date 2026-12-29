@@ -1,3 +1,9 @@
 node_modules
 dist
 .env.local
+build-ios
+bild-*.png
+*.jks
+*.keystore
+*.p12
+*.mobileprovision

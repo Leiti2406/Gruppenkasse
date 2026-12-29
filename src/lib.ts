@@ -28,6 +28,9 @@ export function parseEuro(input: string): number {
   return /^\d{1,6}(\.\d{1,2})?$/.test(s) ? Math.round(Number(s) * 100) : NaN
 }
 
+/** Findet den Einladungscode in einem eingefügten Link oder Text */
+export const inviteToken = (text: string) => text.match(/#\/einladung\/([0-9a-f]{20,})/)?.[1] ?? null
+
 export const cleanIban = (s: string) => s.replace(/\s/g, '').toUpperCase()
 export const showIban = (s: string) => s.replace(/(.{4})(?=.)/g, '$1 ')
 export function validIban(input: string): boolean {

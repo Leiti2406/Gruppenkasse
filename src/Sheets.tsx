@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { call, removePhotos, uploadPhoto } from './api'
-import { eur, parseEuro, plain, shrink, type Expense, type Group } from './lib'
+import { eur, inviteToken, parseEuro, plain, shrink, type Expense, type Group } from './lib'
+import { canShare, share, webUrl } from './native'
 import { Av, Copy, Field, Form, Photo, Sheet } from './ui'
 
 export type Act = (fn: string, args: object, done: string) => Promise<void>
 
-export function NewGroupSheet({ myName, onClose, done }: { myName: string; onClose: () => void; done: (id: string) => Promise<void> }) {
+export function NewGroupSheet({ myName, onClose, done, join }: { myName: string; onClose: () => void; done: (id: string) => Promise<void>; join?: () => void }) {
   const [title, setTitle] = useState('')
   const [mode, setMode] = useState<'ende' | 'kasse'>('ende')
   const [me, setMe] = useState(myName)
@@ -14,7 +15,7 @@ export function NewGroupSheet({ myName, onClose, done }: { myName: string; onClo
     done(await call<string>('create_group', { p_title: title, p_mode: mode, p_my_name: me, p_names: names.split(/[,\n]/) }))
   return (
     <Sheet title="Neue Gruppe" onClose={onClose}>
-      <Form submit={submit} label="Gruppe anlegen">
+      <Form submit={submit} label="Gruppe anlegen" more={join && <button type="button" className="sec" onClick={join}>Einer Gruppe beitreten</button>}>
         <Field label="Name der Gruppe" value={title} set={setTitle} maxLength={40} autoComplete="off" placeholder="z. B. Urlaub Kroatien" data-first />
         <fieldset className="kind"><legend>Wie wird abgerechnet?</legend>
           <label><input type="radio" name="mode" checked={mode === 'ende'} onChange={() => setMode('ende')} /><span><b>Am Ende abrechnen</b>Niemand zahlt im Voraus. Wer etwas kauft, trägt es ein.</span></label>
@@ -27,16 +28,33 @@ export function NewGroupSheet({ myName, onClose, done }: { myName: string; onClo
   )
 }
 
+/** In der Store-App öffnen Einladungslinks den Browser, darum lassen sie sich hier einfügen */
+export function JoinSheet({ onClose, join }: { onClose: () => void; join: (token: string) => void }) {
+  const [link, setLink] = useState('')
+  const submit = async () => {
+    const token = inviteToken(link)
+    if (!token) throw new Error('Das ist kein Einladungslink. Bitte kopiere den ganzen Link.')
+    join(token)
+  }
+  return (
+    <Sheet title="Gruppe beitreten" onClose={onClose}>
+      <Form submit={submit} label="Weiter">
+        <Field label="Einladungslink" hint="Kopiere den Link, den du bekommen hast, und füge ihn hier ein" value={link} set={setLink} autoComplete="off" autoCapitalize="none" data-first />
+      </Form>
+    </Sheet>
+  )
+}
+
 export function InviteSheet({ g, act, onClose }: { g: Group; act: Act; onClose: () => void }) {
-  const url = `${location.origin}${location.pathname}#/einladung/${g.invite_token}`
-  const share = () => navigator.share({ title: g.title, text: `Komm in die Gruppe „${g.title}“ in der Gruppenkasse:`, url }).catch(() => {})
+  const url = `${webUrl}#/einladung/${g.invite_token}`
+  const send = () => share(g.title, `Komm in die Gruppe „${g.title}“ in der Gruppenkasse:`, url)
   return (
     <Sheet title="Leute einladen" onClose={onClose}>
       <p>Schick diesen Link in eure Chatgruppe. Wer ihn öffnet, erstellt ein Konto und tritt „{g.title}“ bei.</p>
       <p className="note link">{url}</p>
       <div className="act">
-        {'share' in navigator && <button className="pri" onClick={share}>Link teilen</button>}
-        <Copy text={url} main={!('share' in navigator)}>Link kopieren</Copy>
+        {canShare && <button className="pri" onClick={send}>Link teilen</button>}
+        <Copy text={url} main={!canShare}>Link kopieren</Copy>
         {g.created_by === g.me && <button className="sec" onClick={() => act('reset_invite', {}, 'Neuer Link erstellt, der alte gilt nicht mehr')}>Neuen Link erstellen</button>}
       </div>
       <p className="note">Jeder mit diesem Link kann beitreten und sieht die Einträge der Gruppe.{g.created_by === g.me && ' Ein neuer Link macht den alten ungültig.'}</p>

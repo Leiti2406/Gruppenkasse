@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { call, check, removeGroupPhotos, supabase } from './api'
 import { cleanIban, hasOpen, showIban, validIban, type Group, type GroupRef, type Profile } from './lib'
+import { webUrl } from './native'
 import { Field, Form, Mark, Password, Sheet } from './ui'
 
 /** Zahlungsdaten aus der Registrierung. Sie werden gespeichert, sobald die Anmeldung steht. */
 export const pending: { profile: Profile | null } = { profile: null }
 export const saveProfile = (p: Profile) => call('save_profile', { p_name: p.name, p_iban: p.iban, p_paypal: p.paypal })
-
-const home = () => location.origin + location.pathname
 
 const emptyProfile: Profile = { name: '', iban: '', paypal: '' }
 function ProfileFields({ v, set }: { v: Profile; set: (p: Profile) => void }) {
@@ -40,12 +39,12 @@ export function SignIn({ invited }: { invited: boolean }) {
     if (pw.length < 8) throw new Error('Bitte nimm ein Passwort mit mindestens 8 Zeichen.')
     pending.profile = p
     try {
-      const d = check(await supabase.auth.signUp({ email: email.trim(), password: pw, options: { emailRedirectTo: home() + location.hash } }))
+      const d = check(await supabase.auth.signUp({ email: email.trim(), password: pw, options: { emailRedirectTo: webUrl + location.hash } }))
       if (!d.session) setView('mail')
     } catch (e) { pending.profile = null; throw e }
   }
   const forgot = async () => {
-    check(await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: home() }))
+    check(await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: webUrl }))
     setView('mail')
   }
 

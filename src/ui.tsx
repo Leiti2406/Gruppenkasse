@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import qrcode from 'qrcode-generator'
 import { loadPhoto, call } from './api'
+import { copyText, saveImage } from './native'
 import { epcText, eur, paypalUrl, plain, showIban, type Profile } from './lib'
 
 export const Amt = ({ c }: { c: number }) => <span className={'amt' + (c < 0 ? ' neg' : '')}>{eur(c)}</span>
@@ -69,7 +70,7 @@ export function Password({ label = 'Passwort', type: _, ...rest }: Partial<Field
 export function Copy({ text, children, main }: { text: string; children: string; main?: boolean }) {
   const [state, setState] = useState('')
   const copy = async () => {
-    try { await navigator.clipboard.writeText(text); setState('Kopiert') } catch { setState('Bitte oben markieren') }
+    try { await copyText(text); setState('Kopiert') } catch { setState('Bitte oben markieren') }
     setTimeout(() => setState(''), 2500)
   }
   return <button type="button" className={main ? 'pri' : 'sec'} onClick={copy}>{state || children}</button>
@@ -124,15 +125,7 @@ export function PayTo({ group, member, cents, reference }: { group: string; memb
   }, [group, member, cents, reference])
   if (err) return <p className="note">{err}</p>
   if (!p) return <p className="note">Zahlungsdaten werden geladen …</p>
-  const save = async () => {
-    const bytes = Uint8Array.from(atob(img.split(',')[1]), (c) => c.charCodeAt(0))
-    const file = new File([bytes], 'ueberweisung.png', { type: 'image/png' })
-    if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {})
-    const a = document.createElement('a')
-    a.href = img
-    a.download = file.name
-    a.click()
-  }
+  const save = () => saveImage(img, 'ueberweisung.png')
   return (
     <>
       <img className="qr" src={img} alt={`QR-Code für eine Überweisung von ${eur(cents)} an ${p.name}`} />
