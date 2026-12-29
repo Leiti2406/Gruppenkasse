@@ -3,9 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AccountSheet, CompleteProfile, NewPassword, pending, saveProfile, SignIn } from './Account'
 import { call, supabase } from './api'
 import { GroupView } from './Group'
-import type { Group, GroupRef, Profile } from './lib'
+import { dues, type Group, type GroupRef, type Profile } from './lib'
+import { Lock } from './Lock'
+import { forgetDevice, isNative, planReminder } from './native'
 import { Overview, type Jump } from './Overview'
-import { InviteSheet, NewGroupSheet } from './Sheets'
+import { InviteSheet, JoinSheet, NewGroupSheet } from './Sheets'
 import { Field, Form, Icon, Mark } from './ui'
 
 const inviteInUrl = () => location.hash.match(/^#\/einladung\/([0-9a-f]{20,})$/)?.[1] ?? null
@@ -26,6 +28,7 @@ export function App() {
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s)
+      if (event === 'SIGNED_OUT') forgetDevice().catch(() => {})
       if (event === 'PASSWORD_RECOVERY') setReset(true)
     })
     const hash = () => setInvite(inviteInUrl())
@@ -35,7 +38,7 @@ export function App() {
   if (session === undefined) return <main className="page"><header className="top"><Mark /><h1>Gruppenkasse</h1></header></main>
   if (reset) return <NewPassword done={() => setReset(false)} />
   if (!session) return <SignIn invited={!!invite} />
-  return <Home key={session.user.id} email={session.user.email ?? ''} invite={invite} inviteDone={(g) => { goTo(g); setInvite(null) }} />
+  return <Lock key={session.user.id}><Home email={session.user.email ?? ''} invite={invite} inviteDone={(g) => { goTo(g); setInvite(null) }} /></Lock>
 }
 
 function Home({ email, invite, inviteDone }: { email: string; invite: string | null; inviteDone: (g: string | null) => void }) {
@@ -45,7 +48,7 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
   const [g, setG] = useState<Group | null>(null)
   const [all, setAll] = useState<Group[]>([])
   const [jump, setJump] = useState<Jump>()
-  const [sheet, setSheet] = useState<'' | 'account' | 'new' | 'invite'>('')
+  const [sheet, setSheet] = useState<'' | 'account' | 'new' | 'invite' | 'join'>('')
   const [toast, setToast] = useState('')
   const [fail, setFail] = useState('')
   const timer = useRef(0)
@@ -104,6 +107,15 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
     return () => removeEventListener('popstate', back)
   }, [])
 
+  // Erinnern, solange etwas zu überweisen ist. Der neueste Stand je Gruppe zählt.
+  const seen = useRef(new Map<string, boolean>())
+  const [open, setOpen] = useState<boolean>()
+  useEffect(() => {
+    for (const s of g ? [...all, g] : all) seen.current.set(s.id, dues(s).some((d) => d.payable))
+    if (groups?.every((x) => seen.current.has(x.id))) setOpen(groups.some((x) => seen.current.get(x.id)))
+  }, [all, g, groups])
+  useEffect(() => { if (open !== undefined) planReminder(open).catch(() => {}) }, [open])
+
   // Andere tragen gleichzeitig ein, darum regelmäßig nachsehen, solange die App offen ist
   useEffect(() => {
     const look = () => { if (document.visibilityState === 'visible' && !busy.current) loadGroup().catch(() => {}) }
@@ -157,13 +169,15 @@ function Home({ email, invite, inviteDone }: { email: string; invite: string | n
         : !id && groups.length > 0 && states.length === groups.length ? <Overview all={states} head={<header className="top">{head}</header>} open={show} />
         : <main id="main"><header className="top">{head}</header>
             <div className="pad">{id || groups.length ? <p>Wird geladen …</p> : <>
-              <h2>Noch keine Gruppe</h2><p>Leg eine an und schick den anderen den Einladungslink. Wurdest du eingeladen, öffne einfach den Link, den du bekommen hast.</p>
-              <button className="pri" onClick={() => setSheet('new')}>Gruppe anlegen</button></>}
+              <h2>Noch keine Gruppe</h2><p>Leg eine an und schick den anderen den Einladungslink. {isNative ? 'Wurdest du eingeladen, füge hier den Link ein.' : 'Wurdest du eingeladen, öffne einfach den Link, den du bekommen hast.'}</p>
+              <button className="pri" onClick={() => setSheet('new')}>Gruppe anlegen</button>
+              {isNative && <button className="sec" onClick={() => setSheet('join')}>Einladungslink einfügen</button>}</>}
             </div></main>}
       {toast && <div id="toast" role="status"><span>{toast}</span><button onClick={() => setToast('')}>OK</button></div>}
       {sheet === 'account' && <AccountSheet email={email} profile={profile} groups={groups} onClose={() => setSheet('')}
         saved={async () => { await loadProfile(); setSheet(''); say('Gespeichert') }} />}
-      {sheet === 'new' && <NewGroupSheet myName={first} onClose={() => setSheet('')}
+      {sheet === 'join' && <JoinSheet onClose={() => setSheet('')} join={(token) => { setSheet(''); location.hash = `#/einladung/${token}` }} />}
+      {sheet === 'new' && <NewGroupSheet myName={first} onClose={() => setSheet('')} join={isNative ? () => setSheet('join') : undefined}
         done={async (gid) => { setId(gid); await loadGroups(); setSheet('invite') }} />}
       {sheet === 'invite' && g && <InviteSheet g={g} act={act} onClose={() => setSheet('')} />}
     </>

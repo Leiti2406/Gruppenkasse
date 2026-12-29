@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Gruppenkasse</string>
+    <string name="title_activity_main">Gruppenkasse</string>
+    <string name="package_name">io.github.leiti2406.gruppenkasse</string>
+    <string name="custom_url_scheme">io.github.leiti2406.gruppenkasse</string>
+</resources>

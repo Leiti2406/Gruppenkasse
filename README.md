@@ -14,7 +14,7 @@ Die Tabellen sind von außen nicht erreichbar. Die App ruft nur Datenbankfunktio
 
 ## Entwickeln
 
-Braucht Node 22 und Docker.
+Braucht Node 24 und Docker.
 
 ```sh
 npm ci
@@ -24,3 +24,15 @@ npm test
 ```
 
 Jede Änderung auf `main` wird geprüft und danach über GitHub Pages veröffentlicht. Änderungen an der Datenbank kommen als neue Datei in `supabase/migrations/` und müssen im Supabase-Projekt eigens angewendet werden.
+
+## Android und iPhone
+
+Dieselbe App steckt mit [Capacitor](https://capacitorjs.com) auch in `android/` und `ios/`. Unterschiede zum Browser stehen in `src/native.ts`.
+
+```sh
+npm run app                # App bauen und in beide Projekte kopieren
+npx cap open android       # braucht Android Studio
+npx cap open ios           # braucht einen Mac mit Xcode 27
+```
+
+GitHub baut bei jeder Änderung beide Apps, startet sie und legt die Android-Testversion beim Lauf „Android und iPhone bauen“ ab. Für die Stores fehlt noch die Signatur. Deren Schlüssel gehören nie in dieses Repository.

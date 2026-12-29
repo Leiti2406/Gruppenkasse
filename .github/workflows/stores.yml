@@ -1,0 +1,89 @@
+name: Android und iPhone bauen
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stores-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci && npm run app
+      - name: Testversion und Paket für Google Play bauen
+        working-directory: android
+        run: ./gradlew assembleDebug bundleRelease
+      - name: Emulator beschleunigen
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Auf einem Android-Handy starten
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash scripts/android-start.sh
+      - uses: actions/upload-artifact@v7
+        with: { name: gruppenkasse-android, path: android/app/build/outputs/apk/debug/app-debug.apk }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: bild-android, path: bild-android*.png, if-no-files-found: ignore }
+
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm run app
+      - name: Für den Simulator bauen
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build-ios CODE_SIGNING_ALLOWED=NO build -quiet
+      # Der Rechner hat wenig Speicher. Hängt ein Befehl, bricht perl ihn ab, damit das Protokoll erhalten bleibt.
+      - name: Simulator hochfahren
+        run: |
+          echo 'frist() { perl -e "alarm shift; exec @ARGV" "$@"; }' > frist.sh
+          killall -q SWBBuildService XCBBuildService || true
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name == "iPhone 17")][0].udid')
+          echo "id=$id" >> "$GITHUB_ENV"
+          . ./frist.sh
+          frist 120 xcrun simctl boot "$id"
+          frist 480 xcrun simctl bootstatus "$id" > /dev/null
+          uptime; sysctl vm.swapusage
+      - name: Zum Vergleich die Einstellungen von Apple starten
+        run: . ./frist.sh; time frist 240 xcrun simctl launch "$id" com.apple.Preferences; uptime
+      - name: App installieren
+        run: . ./frist.sh; time frist 240 xcrun simctl install "$id" build-ios/Build/Products/Debug-iphonesimulator/App.app
+      - name: App starten
+        run: . ./frist.sh; time frist 300 xcrun simctl launch "$id" io.github.leiti2406.gruppenkasse
+      - name: Bild machen und prüfen, dass die App noch läuft
+        run: |
+          . ./frist.sh
+          sleep 25
+          frist 180 xcrun simctl io "$id" screenshot bild-iphone.png
+          pgrep -fl 'App.app/App'
+      - name: Auslastung und Meldungen
+        if: failure()
+        run: |
+          . ./frist.sh
+          uptime; sysctl vm.swapusage; ps -Ao pcpu,rss,comm -r | head -15
+          ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: bild-iphone, path: bild-iphone.png, if-no-files-found: ignore }
