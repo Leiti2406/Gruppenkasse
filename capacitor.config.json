@@ -1,5 +1,11 @@
 {
   "appId": "io.github.leiti2406.gruppenkasse",
   "appName": "Gruppenkasse",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_mitteilung",
+      "iconColor": "#0B7A4B"
+    }
+  }
 }

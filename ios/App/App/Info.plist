@@ -26,6 +26,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Damit du Rechnungen fotografieren und zu einem Eintrag speichern kannst.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Damit nur du die Gruppenkasse öffnen kannst, wenn du die App-Sperre einschaltest.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Damit du den QR-Code für eine Überweisung in deinen Fotos speichern kannst.</string>
 	<key>UIApplicationSceneManifest</key>

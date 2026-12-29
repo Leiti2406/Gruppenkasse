@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { call, check, removeGroupPhotos, supabase } from './api'
 import { cleanIban, hasOpen, showIban, validIban, type Group, type GroupRef, type Profile } from './lib'
-import { webUrl } from './native'
+import { isNative, lockName, lockOn, remindOn, setLock, setRemind, webUrl } from './native'
 import { Field, Form, Mark, Password, Sheet } from './ui'
 
 /** Zahlungsdaten aus der Registrierung. Sie werden gespeichert, sobald die Anmeldung steht. */
@@ -92,6 +92,29 @@ export function NewPassword({ done }: { done: () => void }) {
   )
 }
 
+/** Nur in der Store-App: Sperre und Erinnerung für dieses Handy */
+function PhoneSettings() {
+  const [how, setHow] = useState<string | null>(null)
+  const [lock, setLockOn] = useState(lockOn)
+  const [remind, setRemindOn] = useState(remindOn)
+  const [err, setErr] = useState('')
+  useEffect(() => { lockName().then(setHow, () => {}) }, [])
+  const turn = async (set: (on: boolean) => Promise<boolean>, on: boolean, show: (on: boolean) => void, no: string) => {
+    setErr('')
+    if (await set(on).catch(() => false)) show(on)
+    else setErr(no)
+  }
+  const item = (text: string, hint: string, on: boolean, flip: () => void) => (
+    <button type="button" className="row" role="switch" aria-checked={on} onClick={flip}><span>{text}<small>{hint}</small></span><i className="switch" aria-hidden="true" /></button>
+  )
+  return <>
+    <h2>Dieses Handy</h2>
+    {(how || lock) && item('App-Sperre', `Öffnen nur mit ${how ?? 'Entsperren'}`, lock, () => turn(setLock, !lock, setLockOn, 'Die App-Sperre wurde nicht eingeschaltet.'))}
+    {item('An Überweisungen erinnern', 'Nach 3 und 10 Tagen, solange etwas offen ist', remind, () => turn(setRemind, !remind, setRemindOn, 'Bitte erlaube Mitteilungen zuerst in den Einstellungen deines Handys.'))}
+    <p className="err" role="alert">{err}</p>
+  </>
+}
+
 export function AccountSheet({ email, profile, onClose, saved, groups }: { email: string; profile: Profile; onClose: () => void; saved: () => Promise<unknown>; groups: GroupRef[] }) {
   const [p, setP] = useState<Profile>({ ...profile, iban: showIban(profile.iban) })
   const [pw, setPw] = useState('')
@@ -118,6 +141,7 @@ export function AccountSheet({ email, profile, onClose, saved, groups }: { email
           </Form>
         : <><p className="mail">{email}</p><ProfileFields v={p} set={setP} />
             {changed && <Form key="p" label="Änderungen speichern" submit={async () => { checkProfile(p); await again(); await saveProfile(p); await saved() }}>{password}</Form>}
+            {isNative && <PhoneSettings />}
             <div className="act"><button type="button" className="sec" onClick={() => supabase.auth.signOut({ scope: 'local' })}>Abmelden</button><button type="button" className="sec danger" onClick={() => setDel(true)}>Konto löschen</button></div></>}
     </Sheet>
   )
